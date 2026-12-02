@@ -1,0 +1,7 @@
+node_modules
+veri/*.txt
+__pycache__
+dist
+.wrangler
+deneme-a*.html
+js/deneme-a*.js

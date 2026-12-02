@@ -1,0 +1,37 @@
+<title>Boğaç ve Selcen</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gabarito:wght@600;800&family=Figtree:wght@400;600&display=swap">
+<style>
+/* one full stage; the name top left, the views in a row under the figure */
+:root { --zemin: #e6ebea; --yer: #cfd8d6; --yazi: #14211f; --sol: #55645f; --vurgu: #2349c9; --dug: #f8faf9; --baslik: Gabarito, system-ui, sans-serif; --metin: Figtree, system-ui, sans-serif; color-scheme: light }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --zemin: #22302d; --yer: #18221f; --yazi: #eef4f1; --sol: #a5b5af; --vurgu: #8fa8ff; --dug: #2f403b; color-scheme: dark } }
+:root[data-theme="dark"] { --zemin: #22302d; --yer: #18221f; --yazi: #eef4f1; --sol: #a5b5af; --vurgu: #8fa8ff; --dug: #2f403b; color-scheme: dark }
+html, body { height: 100% }
+body { background: linear-gradient(var(--zemin) 62%, var(--yer)); background-color: var(--zemin); color: var(--yazi); font: 400 15px/1.5 var(--metin); display: flex; flex-direction: column; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)) }
+header { padding-block: 16px 4px }
+h1 { font: 800 30px/1.1 var(--baslik); margin: 0 }
+p { margin: 2px 0 0; color: var(--sol) }
+#sahne { flex: 1; min-height: 0; width: 100%; display: block; touch-action: none; cursor: grab }
+nav { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; padding-block: 8px 18px }
+button { font: 600 15px var(--metin); color: var(--yazi); background: var(--dug); border: 0; border-radius: 22px; min-height: 44px; padding-inline: 18px; cursor: pointer }
+button[aria-pressed="true"] { background: var(--vurgu); color: var(--zemin) }
+body[data-yukleniyor] #sahne { opacity: .4 }
+header nav { justify-content: flex-start; padding-block: 10px 0 }
+button:focus-visible { outline: 3px solid var(--vurgu); outline-offset: 2px }
+</style>
+<header>
+  <h1>Boğaç ve Selcen</h1>
+  <p>Parmağınla çevir.</p>
+  <nav>
+    <button data-kim="kiz" aria-pressed="true">Selcen</button>
+    <button data-kim="boga" aria-pressed="false">Boğaç</button>
+    <button data-kim="ikisi" aria-pressed="false">Birlikte</button>
+  </nav>
+</header>
+<canvas id="sahne" aria-label="Boğa kafalı maskotun üç boyutlu modeli"></canvas>
+<nav>
+  <button id="b1" data-bak="tam 0.45">Boydan</button>
+  <button id="b2" data-bak="tam 3.5">Arkadan</button>
+  <button id="b3" data-bak="yuz 0.35">Yüz</button>
+</nav>
+<script type="module" src="js/gor.js"></script>

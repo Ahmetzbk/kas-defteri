@@ -1,0 +1,45 @@
+/* program loading screens (src/programyukle.js, src/ozel.js): paste into index.html's style block */
+.ty-gizli { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; pointer-events: none }
+.ty-alan { display: grid; gap: 6px; min-width: 0 }
+.ty-alan input { width: 100%; min-width: 0; min-height: 48px; border: 0; border-radius: 14px; background: var(--yuz2); padding-inline: 14px; font-family: inherit; font-weight: 600; font-size: 17px; line-height: 1.2; color: var(--yazi) }
+.ty-alan input:focus-visible, .ty-sy:focus-visible { outline: 3px solid var(--vurgu); outline-offset: 1px }
+.ty-ornek { display: grid; gap: 6px }
+.ty-ornek pre { margin: 0; padding: 10px 14px; border-radius: 14px; background: var(--yuz2); color: var(--sol); font: 14px/1.5 ui-monospace, Menlo, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere }
+.ty-chips { display: flex; flex-wrap: wrap; gap: 8px }
+.ty-chips .cip { background: var(--yuz2); color: var(--yazi) }
+.ty-chips .cip[aria-pressed="true"] { background: var(--vurgu); color: var(--vurgu-yazi) }
+.ty-kas { white-space: normal; text-align: center }
+.ty-kas[data-d="1"] { background: var(--vurgu); color: var(--vurgu-yazi) }
+.ty-kas[data-d="0.5"] { background: var(--yuz); color: var(--yazi); box-shadow: inset 0 0 0 2px var(--vurgu) }
+.ty-grup { display: grid; gap: 6px }
+.ty-bas { margin: 0; font-weight: 600; font-size: 15px }
+.ty-not { margin: 0 }
+.ty-gunler { display: grid; gap: 14px }
+.ty-gun { background: var(--yuz); border-radius: 22px; padding: 14px 14px 16px; display: grid; gap: 12px; min-width: 0 }
+.ty-gun-ust { display: grid; gap: 10px; min-width: 0 }
+.ty-gun-ust .sec-kutu { display: grid; gap: 6px }
+.ty-gun-ust .sec-kutu select { width: 100%; max-width: none; min-height: 48px; background: var(--yuz2); color: var(--yazi) }
+.ty-gnot { margin: 0 }
+.ty-liste { display: grid; gap: 4px; min-width: 0 }
+.ty-har { display: grid; gap: 10px; padding: 12px 0; border-top: 1px solid var(--cizgi); min-width: 0 }
+.ty-har.not { padding: 12px; border-radius: 16px; border-top: 0 }
+.ty-har-ust { display: flex; align-items: center; gap: 12px; min-width: 0 }
+.ty-bil { font-family: inherit; font-weight: 700; font-size: 26px; line-height: 1 }
+.ty-ad-kutu { flex: 1; min-width: 0; display: grid }
+.ty-ad-kutu b { font-weight: 600; overflow-wrap: anywhere }
+.ty-ham { font-size: 13px; color: var(--sol); white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.ty-har .yuv { background: var(--yuz2) }
+.ty-ayar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px }
+.ty-sset { display: flex; align-items: center; gap: 2px }
+.ty-sayi { min-width: 52px; text-align: center; font-weight: 700; font-size: 17px }
+.ty-tek, .ty-kgk { display: flex; align-items: center; gap: 6px }
+.ty-sy { width: 56px; min-height: 44px; border: 0; border-radius: 12px; background: var(--yuz2); text-align: center; font-family: inherit; font-weight: 600; font-size: 17px; line-height: 1; color: var(--yazi); padding: 0 }
+.ty-kg { width: 68px }
+.ty-etk { font-size: 13px; color: var(--sol) }
+.ty-tanin { display: grid; gap: 8px }
+.ty-tsat { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px }
+.ty-tsat span { min-width: 0; overflow-wrap: anywhere }
+.ty-tsat .cip { background: var(--yuz); color: var(--yazi) }
+.ty-menu { display: grid; gap: 8px }
+.ty-menu .dug[disabled] { opacity: .45 }
+.ty-engel-dug { margin-top: 10px }

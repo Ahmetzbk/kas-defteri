@@ -1,0 +1,9 @@
+Fonts used by Kas Defteri, served from this site (no third-party font request):
+
+Archivo
+
+It is licensed under the SIL Open Font License, Version 1.1.
+Full text: https://openfontlicense.org/open-font-license-official-text/
+The fonts may be used, studied, modified and redistributed freely, including commercially,
+as long as they are not sold by themselves and this notice stays with them.
+The files here are the unmodified variable woff2 files from Google Fonts.
