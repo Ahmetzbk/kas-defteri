@@ -12,7 +12,7 @@ import { bugunku, secilenDk } from './vakit.js';
 import { HAREKET } from './hareket.js';
 import { ritimKur, ritimDur, ritimDegis } from './ritim.js';
 import { siradaki, bitti as gunBitti } from './takvim.js';
-import { kartCiz, kartPaylas } from './kart.js';
+import { kartCiz, kartPaylas, KALIPLAR, kalipAd } from './kart.js';
 import { t, sayi as sayiYaz } from './dil.js';
 
 const ADIM = { bar: 2.5, dambil: 1, makine: 5, kablo: 2.5, vucut: 0, kettlebell: 2, bant: 1 };
@@ -334,12 +334,41 @@ export function ozet() {
     sakla();
   };
   $('#paylas').onclick = async () => {
-    const cv = await kartCiz(o, k, S?.foto?.());
-    const url = cv.toDataURL('image/png');
-    tabaka(t('Bugünün kartı'), `<img class="kart-on" src="${url}" alt="${t('Bugünün antrenman kartı')}" width="1080" height="1920"><button class="dug tam" data-p>${matchMedia('(pointer: coarse)').matches ? t('Paylaş') : t('İndir')}</button>`, (d, kapat) => {
-      $('[data-p]', d).onclick = async () => {
-        if (await kartPaylas(cv, t('{ad} tamam', { ad: gunAd(o.ad) }))) kapat();
-      };
-    });
+    /* the figure from the front, then from behind for the muscle map, then the camera back where it was */
+    const on = S?.foto?.();
+    let arka = null;
+    if (S?.bak) {
+      S.bak(Math.PI);
+      arka = S.foto();
+      S.bak();
+    }
+    const cvs = await Promise.all(KALIPLAR.map((x) => kartCiz(o, k, { on, arka }, x)));
+    let sec = Math.max(0, KALIPLAR.indexOf(D.kartKalip));
+    tabaka(
+      t('Bugünün kartı'),
+      `<div class="kart-sec" aria-label="${t('Kartın görünüşü')}">${cvs.map((cv, i) => `<img class="kart-on" data-i="${i}" src="${cv.toDataURL('image/png')}" alt="${t('Bugünün antrenman kartı')}: ${kalipAd(KALIPLAR[i])}" width="1080" height="1920">`).join('')}</div>
+      <div class="kart-nok">${KALIPLAR.map((x, i) => `<button class="cip" data-k="${i}" aria-pressed="${i === sec}">${kalipAd(x)}</button>`).join('')}</div>
+      <button class="dug tam" data-p>${matchMedia('(pointer: coarse)').matches ? t('Paylaş') : t('İndir')}</button>`,
+      (d, kapat) => {
+        const serit = $('.kart-sec', d);
+        const goster = (i, kay = true) => {
+          sec = i;
+          $$('[data-k]', d).forEach((b) => b.setAttribute('aria-pressed', String(+b.dataset.k === i)));
+          if (kay) serit.scrollTo({ left: serit.children[i].offsetLeft - (serit.clientWidth - serit.children[i].clientWidth) / 2, behavior: 'smooth' });
+        };
+        requestAnimationFrame(() => (serit.scrollLeft = serit.children[sec].offsetLeft - (serit.clientWidth - serit.children[sec].clientWidth) / 2));
+        $$('[data-k]', d).forEach((b) => (b.onclick = () => goster(+b.dataset.k)));
+        serit.onscroll = () => {
+          const orta = serit.scrollLeft + serit.clientWidth / 2;
+          const i = [...serit.children].findIndex((x) => x.offsetLeft <= orta && x.offsetLeft + x.clientWidth >= orta);
+          if (i >= 0 && i !== sec) goster(i, false);
+        };
+        $('[data-p]', d).onclick = async () => {
+          D.kartKalip = KALIPLAR[sec];
+          sakla();
+          if (await kartPaylas(cvs[sec], t('{ad} tamam', { ad: gunAd(o.ad) }))) kapat();
+        };
+      },
+    );
   };
 }

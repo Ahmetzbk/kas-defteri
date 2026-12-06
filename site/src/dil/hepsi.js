@@ -7,8 +7,9 @@ import beslenme from './beslenme.js';
 import gelisim from './gelisim.js';
 import hareket from './hareket.js';
 import besin from './besin.js';
+import kart from './kart.js';
 
 const T = {};
-for (const parca of [genel, bugun, program, beslenme, gelisim, hareket, besin])
+for (const parca of [genel, bugun, program, beslenme, gelisim, hareket, besin, kart])
   for (const [dil, tablo] of Object.entries(parca)) Object.assign((T[dil] ||= {}), tablo);
 export default T;
