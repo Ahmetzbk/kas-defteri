@@ -2,7 +2,12 @@
 import { HAREKETLER as H, KAS, GRUP, ALET } from './veri.js';
 import { HAREKET, sure } from './hareket.js';
 import { cizgi, bas, sayi } from './gelisim.js';
-import { $, $$, ek, kac, D, G, S, sv, sakla, git, zorluk, kart, sahneKur, sahneHtml, aciHtml, aciKur, aciKas, ARKAK, anaKas, gecmis, grafik, yaz1, tarih, bolumHtml, bolumKur } from './ortak.js';
+import { $, $$, ek, kac, D, G, S, sv, sakla, git, zorluk, kart, sahneKur, sahneHtml, aciHtml, aciKur, aciKas, ARKAK, anaKas, gecmis, grafik, bolumHtml, bolumKur } from './ortak.js';
+import { t, DIL, sayi as sy, tarih as td } from './dil.js';
+
+const tx = t; /* t is shadowed by a local in some functions below */
+const yaz1 = (n) => sy(n, { maximumFractionDigits: 1 });
+const tarih = (x, o = { day: 'numeric', month: 'long' }) => td(new Date(x), o);
 
 const s = { grup: '', kas: 0, yer: '', ara: '' };
 const ARKA = ['sirt'];
@@ -13,17 +18,17 @@ export function ogren() {
     <div class="kas-sec">
       ${sahneHtml('durus', `<div class="kas-et" id="kas-et" aria-live="polite"></div><div class="aci">${aciHtml}</div>`, 'tam')}
       <div class="ekran kas-liste ustune">
-        <div class="blok" style="gap:4px"><h1>Hareketler</h1><p class="sol">${Object.keys(H).length} hareket. Maskotta bir kasa dokun ya da buradan seç.</p></div>
+        <div class="blok" style="gap:4px"><h1>${t('Hareketler')}</h1><p class="sol">${t('{n} hareket', { n: Object.keys(H).length })}. ${t('Maskotta bir kasa dokun ya da buradan seç.')}</p></div>
         <div class="blok yapis" style="gap:8px">
-          <label class="ara"><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4"/></svg><input id="ara" type="search" placeholder="Hareket ara" aria-label="Hareket ara" autocomplete="off" value="${kac(s.ara)}"></label>
-          <div class="cipler" role="group" aria-label="Kas grubu" id="gruplar"></div>
-          <div class="cipler ince" role="group" aria-label="Kas" id="kaslar"></div>
+          <label class="ara"><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4"/></svg><input id="ara" type="search" placeholder="${t('Hareket ara')}" aria-label="${t('Hareket ara')}" autocomplete="off" value="${kac(s.ara)}"></label>
+          <div class="cipler" role="group" aria-label="${t('Kas grubu')}" id="gruplar"></div>
+          <div class="cipler ince" role="group" aria-label="${t('Kas')}" id="kaslar"></div>
         </div>
-        <div class="cipler ince" role="group" aria-label="Yer ve alet" id="yerler" style="margin-top:-18px"></div>
+        <div class="cipler ince" role="group" aria-label="${t('Yer ve alet')}" id="yerler" style="margin-top:-18px"></div>
         <div class="ekran" id="sonuc"></div>
       </div>
     </div>
-    <p class="kaynak">Anlatımlar henüz antrenör denetiminden geçmedi. Vücut modeli: MakeHuman (CC0). Ağrın ya da bir hastalığın varsa önce doktoruna sor.</p>
+    <p class="kaynak">${t('Anlatımlar henüz antrenör denetiminden geçmedi. Vücut modeli: MakeHuman (CC0). Ağrın ya da bir hastalığın varsa önce doktoruna sor.')}</p>
   </section>`;
   const o = sahneKur($('#sahne'), null, {}, 1);
   aciKur();
@@ -39,11 +44,11 @@ export function ogren() {
   tazele();
 }
 function tazele(don) {
-  const cip = (t, v, x, sec) => `<button class="cip" data-t="${t}" data-v="${v}" aria-pressed="${sec}">${x}</button>`;
-  $('#gruplar').innerHTML = cip('grup', '', 'Tüm vücut', !s.grup) + Object.entries(GRUP).map(([g, x]) => cip('grup', g, x.ad, s.grup === g)).join('');
-  $('#kaslar').innerHTML = s.grup ? cip('kas', 0, 'Hepsi', !s.kas) + GRUP[s.grup].k.map((k) => cip('kas', k, KAS[k], s.kas === k)).join('') : '';
+  const cip = (tp, v, x, sec) => `<button class="cip" data-t="${tp}" data-v="${v}" aria-pressed="${sec}">${x}</button>`;
+  $('#gruplar').innerHTML = cip('grup', '', t('Tüm vücut'), !s.grup) + Object.entries(GRUP).map(([g, x]) => cip('grup', g, t(x.ad), s.grup === g)).join('');
+  $('#kaslar').innerHTML = s.grup ? cip('kas', 0, t('Hepsi'), !s.kas) + GRUP[s.grup].k.map((k) => cip('kas', k, t(KAS[k]), s.kas === k)).join('') : '';
   $('#kaslar').hidden = !s.grup;
-  $('#yerler').innerHTML = cip('yer', '', 'Her alet', !s.yer) + cip('yer', 'ev', 'Evde', s.yer === 'ev') + Object.entries(ALET).map(([k, x]) => cip('yer', k, x, s.yer === k)).join('');
+  $('#yerler').innerHTML = cip('yer', '', t('Her alet'), !s.yer) + cip('yer', 'ev', t('Evde'), s.yer === 'ev') + Object.entries(ALET).map(([k, x]) => cip('yer', k, t(x), s.yer === k)).join('');
   $$('[data-t]', ek).forEach((b) => {
     b.onclick = () => {
       const { t, v } = b.dataset;
@@ -59,7 +64,7 @@ function tazele(don) {
     c.scrollLeft = b.offsetLeft - c.offsetLeft - (c.clientWidth - b.offsetWidth) / 2;
   });
   const et = $('#kas-et');
-  et.textContent = s.kas ? KAS[s.kas] : s.grup ? GRUP[s.grup].ad : 'Bir kasa dokun';
+  et.textContent = s.kas ? t(KAS[s.kas]) : s.grup ? t(GRUP[s.grup].ad) : t('Bir kasa dokun');
   if (S) {
     S.yak(Object.fromEntries((s.kas ? [s.kas] : s.grup ? GRUP[s.grup].k : []).map((k) => [k, 1])));
     if (don && s.grup) S.bak(s.kas ? (ARKAK.includes(s.kas) ? 2.75 : 0.35) : ARKA.includes(s.grup) ? 2.75 : 0.35);
@@ -70,14 +75,14 @@ function liste() {
   const a = sade(s.ara.trim());
   const gk = s.kas ? [s.kas] : s.grup ? GRUP[s.grup].k : null;
   const hep = Object.values(H)
-    .filter((h) => (!gk || gk.some((k) => h.k[k] >= (s.kas ? 0.5 : 1))) && (!s.yer || (s.yer === 'ev' ? h.ev : h.alet === s.yer)) && (!a || sade(h.ad + ' ' + h.en + ' ' + anaKas(h)).includes(a)))
+    .filter((h) => (!gk || gk.some((k) => h.k[k] >= (s.kas ? 0.5 : 1))) && (!s.yer || (s.yer === 'ev' ? h.ev : h.alet === s.yer)) && (!a || sade(h.ad + ' ' + t(h.ad) + ' ' + h.en + ' ' + anaKas(h) + ' ' + t(anaKas(h))).includes(a)))
     .sort((x, y) => (s.kas ? (y.k[s.kas] || 0) - (x.k[s.kas] || 0) : 0) || !!y.pop - !!x.pop || !!y.oku - !!x.oku);
   if (!gk && !s.yer && !a) {
     /* nothing chosen: a shelf per group */
     $('#sonuc').innerHTML = Object.entries(GRUP)
       .map(([g, x]) => {
         const l = hep.filter((h) => h.grup.includes(g));
-        return l.length ? `<div class="blok"><div class="satir"><h2>${x.ad}</h2><button class="bag" data-hepsi="${g}">${l.length} hareket</button></div><div class="raf">${l.slice(0, 10).map(kart).join('')}</div></div>` : '';
+        return l.length ? `<div class="blok"><div class="satir"><h2>${t(x.ad)}</h2><button class="bag" data-hepsi="${g}">${t('{n} hareket', { n: l.length })}</button></div><div class="raf">${l.slice(0, 10).map(kart).join('')}</div></div>` : '';
       })
       .join('');
     $$('[data-hepsi]', ek).forEach((b) => {
@@ -89,22 +94,22 @@ function liste() {
     });
     return;
   }
-  $('#sonuc').innerHTML = hep.length ? `<div class="blok"><p class="sol kck">${hep.length} hareket</p><div class="kartlar">${hep.map(kart).join('')}</div></div>` : '<p class="not">Bu seçimde hareket yok. Kası ya da aleti değiştir.</p>';
+  $('#sonuc').innerHTML = hep.length ? `<div class="blok"><p class="sol kck">${t('{n} hareket', { n: hep.length })}</p><div class="kartlar">${hep.map(kart).join('')}</div></div>` : `<p class="not">${t('Bu seçimde hareket yok. Kası ya da aleti değiştir.')}</p>`;
 }
 
 /* ---------------------------------------------------------------- what one sees of a move: also in the session's sheet */
 const PAY = { 1: 'Ana', 0.5: 'Yardımcı', 0.25: 'Destek' };
-export const oranHtml = (h) => `<div class="oran">${Object.entries(h.k).sort((a, b) => b[1] - a[1]).map(([k, p]) => `<div class="${p === 1 ? 'ana' : ''}"><b>${KAS[k]}</b><span><i style="width:${p * 100}%"></i></span><span class="sol kck">${PAY[p]}</span></div>`).join('')}</div>`;
-export const anlatim = (h) => `<div class="blok"><h2>Nasıl yapılır</h2><ol class="adim">${h.metin.adim.map((a) => `<li><span>${a}</span></li>`).join('')}</ol></div>
-  <div class="blok"><h2>Sık hatalar</h2><div class="hata">${h.metin.hata.map(([a, b]) => `<div><b>${a}</b>${b}</div>`).join('')}</div></div>
-  <p class="not"><b>Güvenlik.</b> ${h.metin.guven}</p>`;
+export const oranHtml = (h) => `<div class="oran">${Object.entries(h.k).sort((a, b) => b[1] - a[1]).map(([k, p]) => `<div class="${p === 1 ? 'ana' : ''}"><b>${t(KAS[k])}</b><span><i style="width:${p * 100}%"></i></span><span class="sol kck">${t(PAY[p])}</span></div>`).join('')}</div>`;
+export const anlatim = (h) => `<div class="blok"><h2>${t('Nasıl yapılır')}</h2><ol class="adim">${h.metin.adim.map((a) => `<li><span>${t(a)}</span></li>`).join('')}</ol></div>
+  <div class="blok"><h2>${t('Sık hatalar')}</h2><div class="hata">${h.metin.hata.map(([a, b]) => `<div><b>${t(a)}</b>${t(b)}</div>`).join('')}</div></div>
+  <p class="not"><b>${t('Güvenlik.')}</b> ${t(h.metin.guven)}</p>`;
 
 /* the points of a move's chart, as the level reads them */
 export function nokta(l) {
-  if (!l.some((x) => x.kgli)) return { n: l.map((x) => ({ t: x.t, v: x.v })), birim: 'tekrar', ad: 'En iyi set' };
+  if (!l.some((x) => x.kgli)) return { n: l.map((x) => ({ t: x.t, v: x.v })), birim: t('tekrar'), ad: t('En iyi set') };
   const k = l.filter((x) => x.kgli && x.v > 0);
   const son = (x) => `${x.iyi.kg} kg × ${x.iyi.t}`;
-  return sv() === 1 ? { n: k.map((x) => ({ t: x.t, v: parseFloat(String(x.iyi.kg).replace(',', '.')), ek: x.iyi.t + ' tekrar' })), birim: 'kg', ad: 'En iyi setin kilosu' } : { n: k.map((x) => ({ t: x.t, v: x.v, ek: son(x) })), birim: 'kg', ad: 'Tahmini 1 tekrar maksimum' };
+  return sv() === 1 ? { n: k.map((x) => ({ t: x.t, v: parseFloat(String(x.iyi.kg).replace(',', '.')), ek: t('{n} tekrar', { n: x.iyi.t }) })), birim: 'kg', ad: t('En iyi setin kilosu') } : { n: k.map((x) => ({ t: x.t, v: x.v, ek: son(x) })), birim: 'kg', ad: t('Tahmini 1 tekrar maksimum') };
 }
 
 let bolum = 'nasil';
@@ -116,18 +121,18 @@ export function hareket(id) {
   sonId = id;
   const o = h.oku; // has an animation
   const m = h.metin;
-  const t = o && HAREKET[id].tempo;
+  const tp = o && HAREKET[id].tempo;
   ek.innerHTML = `<section class="ekran dolu">
     <div class="hrk">
       <div class="yap">
-        ${sahneHtml(id, `<button class="yuv geri" aria-label="Geri"><svg class="ik" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>${o ? `<div class="nfs" aria-hidden="true"></div><button class="kas-dug" id="kas-dug" aria-pressed="true"><i></i>Kaslar</button>` : ''}`, 'tam')}
+        ${sahneHtml(id, `<button class="yuv geri" aria-label="${t('Geri')}"><svg class="ik" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>${o ? `<div class="nfs" aria-hidden="true"></div><button class="kas-dug" id="kas-dug" aria-pressed="true"><i></i>${t('Kaslar')}</button>` : ''}`, 'tam')}
       </div>
       <div class="ekran ustune">
-        <div class="surgu">${o ? `<div class="tempo" id="tempo" aria-label="Tempo: ${o.faz.map((f, i) => f + ' ' + t[i] + ' saniye').join(', ')}">${o.faz.map((f, i) => `<span style="flex:${gen1(t[i])} 1 0"><b>${f}</b><em>${t[i].toLocaleString('tr')} sn</em></span>`).join('')}</div>` : ''}
-        <div class="kumanda">${o ? `<button class="cip" id="oynat" data-oynat></button><button class="cip" id="yavas" aria-pressed="false">Yavaş</button>` : ''}${aciHtml}</div></div>
-        <p class="renk kck" aria-hidden="true"><span><i class="r-ana"></i>Ana kas</span><span><i class="r-yar"></i>Yardımcı kas</span></p>
-        <div class="blok"><h1>${kac(h.ad)}</h1><p class="sol kck">${h.en ? h.en + ' · ' : ''}${ALET[h.alet]}${h.ev ? ' · Evde yapılır' : ''}</p>${zorluk(h)}</div>
-        ${bolumHtml('Hareketin bölümleri', [['nasil', 'Nasıl yapılır'], ['kas', 'Kaslar'], ['kayit', 'Kaydım']], bolum)}
+        <div class="surgu">${o ? `<div class="tempo" id="tempo" aria-label="${t('Tempo: {l}', { l: o.faz.map((f, i) => t(f) + ' ' + t('{n} saniye', { n: sy(tp[i]) })).join(', ') })}">${o.faz.map((f, i) => `<span style="flex:${gen1(tp[i])} 1 0"><b>${t(f)}</b><em>${t('{n} sn', { n: sy(tp[i]) })}</em></span>`).join('')}</div>` : ''}
+        <div class="kumanda">${o ? `<button class="cip" id="oynat" data-oynat></button><button class="cip" id="yavas" aria-pressed="false">${t('Yavaş')}</button>` : ''}${aciHtml}</div></div>
+        <p class="renk kck" aria-hidden="true"><span><i class="r-ana"></i>${t('Ana kas')}</span><span><i class="r-yar"></i>${t('Yardımcı kas')}</span></p>
+        <div class="blok"><h1>${kac(t(h.ad))}</h1><p class="sol kck">${h.en && DIL !== 'en' ? h.en + ' · ' : ''}${t(ALET[h.alet])}${h.ev ? ' · ' + t('Evde yapılır') : ''}</p>${zorluk(h)}</div>
+        ${bolumHtml(t('Hareketin bölümleri'), [['nasil', t('Nasıl yapılır')], ['kas', t('Kaslar')], ['kayit', t('Kaydım')]], bolum)}
         <div class="ekran" id="bolum"></div>
       </div>
     </div>
@@ -137,16 +142,16 @@ export function hareket(id) {
     bolum = b;
     const k = $('#bolum');
     if (b === 'kayit') return kayit(k, h);
-    const ucl = m ? `<div class="ucl"><div><small>İlk denemen</small>${m.ilk}</div><div><small>Zor gelirse</small>${m.kolay}</div><div><small>Kolay gelirse</small>${m.zoru}</div></div>` : '';
+    const ucl = m ? `<div class="ucl"><div><small>${t('İlk denemen')}</small>${t(m.ilk)}</div><div><small>${t('Zor gelirse')}</small>${t(m.kolay)}</div><div><small>${t('Kolay gelirse')}</small>${t(m.zoru)}</div></div>` : '';
     k.innerHTML = b === 'kas'
-      ? `<div class="blok"><h2>Çalışan kaslar</h2>${oranHtml(h)}<p class="kck sol">Ana kas işin çoğunu yapar. Yardımcı kas set sayımında yarım sayılır.</p></div>`
-      : `${m ? `<p class="genis">${m.ozet}</p>` : `<p class="not">${h.ozel ? 'Bu senin eklediğin hareket.' : 'Bu hareketin anlatımı hazırlanıyor.'}</p>`}${m && !o ? '<p class="kck sol">Animasyonu hazırlanıyor. Çalışan kaslar maskotun üstünde yanıyor.</p>' : ''}${sv() === 1 ? ucl : ''}${m ? anlatim(h) : ''}${sv() === 1 ? '' : ucl}${m ? '<p class="kaynak">Antrenör denetimi bekliyor.</p>' : ''}`;
+      ? `<div class="blok"><h2>${t('Çalışan kaslar')}</h2>${oranHtml(h)}<p class="kck sol">${t('Ana kas işin çoğunu yapar. Yardımcı kas set sayımında yarım sayılır.')}</p></div>`
+      : `${m ? `<p class="genis">${t(m.ozet)}</p>` : `<p class="not">${h.ozel ? t('Bu senin eklediğin hareket.') : t('Bu hareketin anlatımı hazırlanıyor.')}</p>`}${m && !o ? `<p class="kck sol">${t('Animasyonu hazırlanıyor. Çalışan kaslar maskotun üstünde yanıyor.')}</p>` : ''}${sv() === 1 ? ucl : ''}${m ? anlatim(h) : ''}${sv() === 1 ? '' : ucl}${m ? `<p class="kaynak">${t('Antrenör denetimi bekliyor.')}</p>` : ''}`;
   };
   bolumKur(yaz);
   yaz(bolum);
   const sn = sahneKur($('#sahne'), o ? id : null, h.k, o ? 0 : 1, true, 5);
   aciKur();
-  if (o && sn) tempoKur(o, t);
+  if (o && sn) tempoKur(o, tp);
   else if (sn) acKas(h);
 }
 /* turn the standing figure to the muscle, once it stands */
@@ -164,11 +169,11 @@ function kayit(k, h) {
   const kgli = h.alet !== 'vucut';
   const v = n?.n.map((x) => x.v) || [];
   const fark = v.length > 1 ? v[v.length - 1] - v[0] : 0;
-  const yaz = (x) => x.set.map((y) => (y.kg ? String(y.kg).replace('.', ',') + ' kg × ' : '') + y.t + (h.sure ? ' sn' : '')).join(', ');
-  k.innerHTML = `${G.ornek ? '<p class="not">Örnek kayıt açık. Kapatmak için Gelişim sayfasına git.</p>' : `<form class="kutu" id="hizli"><h2>Bugün ne yaptın?</h2><div class="kiloyaz uclu"><label><span class="gizli">Set sayısı</span><input name="set" inputmode="numeric" maxlength="2" value="${son ? son.set.length : 3}"><i>set</i></label>${kgli ? `<label><span class="gizli">Kilo</span><input name="kg" inputmode="decimal" maxlength="6" placeholder="0" value="${son?.set[0].kg || ''}"><i>kg</i></label>` : ''}<label><span class="gizli">${h.sure ? 'Süre' : 'Tekrar'}</span><input name="t" inputmode="numeric" maxlength="3" placeholder="0" value="${son ? son.set[0].t : ''}"><i>${h.sure ? 'sn' : 'tkr'}</i></label><button class="dug tam">Kaydet</button></div></form>`}
-    ${v.length ? `<div class="kutular"><div><b class="say">${yaz1(v[v.length - 1])}</b><span>son, ${n.birim}</span></div><div><b class="say">${yaz1(Math.max(...v))}</b><span>en iyi, ${n.birim}</span></div><div><b class="say">${fark > 0 ? '+' : ''}${yaz1(fark)}</b><span>ilk kayıttan beri</span></div></div>` : ''}
+  const yaz = (x) => x.set.map((y) => (y.kg ? sy(sayi(y.kg)) + ' kg × ' : '') + y.t + (h.sure ? ' ' + t('sn') : '')).join(', ');
+  k.innerHTML = `${G.ornek ? `<p class="not">${t('Örnek kayıt açık. Kapatmak için Gelişim sayfasına git.')}</p>` : `<form class="kutu" id="hizli"><h2>${t('Bugün ne yaptın?')}</h2><div class="kiloyaz uclu"><label><span class="gizli">${t('Set sayısı')}</span><input name="set" inputmode="numeric" maxlength="2" value="${son ? son.set.length : 3}"><i>${t('set')}</i></label>${kgli ? `<label><span class="gizli">${t('Kilo')}</span><input name="kg" inputmode="decimal" maxlength="6" placeholder="0" value="${son?.set[0].kg || ''}"><i>kg</i></label>` : ''}<label><span class="gizli">${h.sure ? t('Süre') : t('Tekrar')}</span><input name="t" inputmode="numeric" maxlength="3" placeholder="0" value="${son ? son.set[0].t : ''}"><i>${h.sure ? t('sn') : t('tkr')}</i></label><button class="dug tam">${t('Kaydet')}</button></div></form>`}
+    ${v.length ? `<div class="kutular"><div><b class="say">${yaz1(v[v.length - 1])}</b><span>${t('son, {b}', { b: n.birim })}</span></div><div><b class="say">${yaz1(Math.max(...v))}</b><span>${t('en iyi, {b}', { b: n.birim })}</span></div><div><b class="say">${fark > 0 ? '+' : ''}${yaz1(fark)}</b><span>${t('ilk kayıttan beri')}</span></div></div>` : ''}
     ${v.length > 1 ? `<div class="blok"><h2>${n.ad}</h2><div class="grafik" id="gr"></div></div>` : ''}
-    ${l.length ? `<div class="blok"><h2>Kayıtlar</h2><div class="tablo-k"><table><tbody>${[...l].reverse().slice(0, 30).map((x) => `<tr><td>${tarih(x.t, { day: 'numeric', month: 'short' })}</td><td class="say">${yaz(x)}</td></tr>`).join('')}</tbody></table></div></div>` : '<p class="sol">Henüz kayıt yok. Buradan ya da antrenmandan yazdığın her set burada birikir.</p>'}`;
+    ${l.length ? `<div class="blok"><h2>${t('Kayıtlar')}</h2><div class="tablo-k"><table><tbody>${[...l].reverse().slice(0, 30).map((x) => `<tr><td>${tarih(x.t, { day: 'numeric', month: 'short' })}</td><td class="say">${yaz(x)}</td></tr>`).join('')}</tbody></table></div></div>` : `<p class="sol">${t('Henüz kayıt yok. Buradan ya da antrenmandan yazdığın her set burada birikir.')}</p>`}`;
   if (v.length > 1) grafik($('#gr'), n.n, n.birim);
   const f = $('#hizli');
   if (f) f.onsubmit = (e) => {
@@ -215,11 +220,11 @@ function tempoKur(o, t) {
     if (i !== son) {
       son = i;
       par.forEach((p, k) => p.classList.toggle('var', k === i));
-      nfs.innerHTML = `${o.faz[i]}<small>${o.nefes[i]}</small>`;
+      nfs.innerHTML = `${tx(o.faz[i])}<small>${tx(o.nefes[i])}</small>`;
     }
   };
   const oynat = $('#oynat');
-  const yaz = () => (oynat.textContent = S.st.dur ? 'Oynat' : 'Durdur');
+  const yaz = () => (oynat.textContent = S.st.dur ? tx('Oynat') : tx('Durdur'));
   yaz();
   oynat.onclick = () => {
     S.st.dur = !S.st.dur;

@@ -1,6 +1,7 @@
 /* The site as an app: the service worker (so it opens with no connection) and "add to the home screen".
    Android Chrome offers its own install sheet (kept from beforeinstallprompt); iPhone has none, so the steps are told. */
 import { $ } from './ortak.js';
+import { t } from './dil.js';
 
 let teklif = null;
 const kurulu = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
@@ -19,9 +20,9 @@ export function uygulamaBasla() {
 /* the profile's block: nothing once it is installed */
 export function kurulumHtml() {
   if (kurulu()) return '';
-  if (teklif) return `<div class="blok" style="gap:6px"><h3>Uygulama olarak ekle</h3><button class="dug ikn" data-kur>Ana ekrana ekle</button><p class="kck sol">Simgesiyle açılır, salonda internet çekmese de çalışır.</p></div>`;
+  if (teklif) return `<div class="blok" style="gap:6px"><h3>${t('Uygulama olarak ekle')}</h3><button class="dug ikn" data-kur>${t('Ana ekrana ekle')}</button><p class="kck sol">${t('Simgesiyle açılır, salonda internet çekmese de çalışır.')}</p></div>`;
   if (ios())
-    return `<div class="blok" style="gap:6px"><h3>Uygulama olarak ekle</h3><p class="kck sol">Safari'de alttaki <b>Paylaş</b> düğmesine dokun, sonra <b>Ana Ekrana Ekle</b>'yi seç. Simgesiyle açılır, salonda internet çekmese de çalışır.</p></div>`;
+    return `<div class="blok" style="gap:6px"><h3>${t('Uygulama olarak ekle')}</h3><p class="kck sol">${t("Safari'de alttaki <b>Paylaş</b> düğmesine dokun, sonra <b>Ana Ekrana Ekle</b>'yi seç. Simgesiyle açılır, salonda internet çekmese de çalışır.")}</p></div>`;
   return '';
 }
 export function kurulumKur(k) {
@@ -47,7 +48,7 @@ export function sesHazirla() {
 export function zil() {
   if (!ses) return;
   try {
-    const t = ses.currentTime;
+    const t0 = ses.currentTime;
     for (const [f, d] of [
       [880, 0],
       [1320, 0.16],
@@ -56,12 +57,12 @@ export function zil() {
       const g = ses.createGain();
       o.type = 'sine';
       o.frequency.value = f;
-      g.gain.setValueAtTime(0.0001, t + d);
-      g.gain.exponentialRampToValueAtTime(0.25, t + d + 0.02);
-      g.gain.exponentialRampToValueAtTime(0.0001, t + d + 0.5);
+      g.gain.setValueAtTime(0.0001, t0 + d);
+      g.gain.exponentialRampToValueAtTime(0.25, t0 + d + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + d + 0.5);
       o.connect(g).connect(ses.destination);
-      o.start(t + d);
-      o.stop(t + d + 0.55);
+      o.start(t0 + d);
+      o.stop(t0 + d + 0.55);
     }
   } catch {}
 }

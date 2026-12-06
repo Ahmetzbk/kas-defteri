@@ -2,6 +2,7 @@
 import { D, S, sakla } from './ortak.js';
 import { HAREKET } from './hareket.js';
 import { sesHazirla } from './uygulama.js';
+import { t, DIL, YER } from './dil.js';
 
 let tr = null;
 let beepCtx = null;
@@ -15,7 +16,7 @@ const sesler = () => {
     return [];
   }
 };
-const trSes = () => (tr ||= sesler().find((v) => /^tr/i.test(v.lang)) || null);
+const trSes = () => (tr ||= sesler().find((v) => new RegExp('^' + DIL, 'i').test(v.lang)) || null);
 
 /* a short soft tone: lower pitch for the moving phases, higher for the hard one */
 function bip(zor) {
@@ -39,7 +40,7 @@ function soyle(metin, zor) {
   if (sesVar() && sesler().length) {
     try {
       const u = new SpeechSynthesisUtterance(metin);
-      u.lang = 'tr-TR';
+      u.lang = YER;
       const v = trSes();
       if (v) u.voice = v;
       u.rate = 1.1;
@@ -80,8 +81,8 @@ export function ritimDegis() {
 export function ritimKur(h, calis) {
   son = -1;
   const onceki = S?.st?.olay || null;
-  const t = HAREKET[h.id]?.tempo;
-  if (!S?.st || !h.oku || !t || !h.metin) return;
+  const tp = HAREKET[h.id]?.tempo;
+  if (!S?.st || !h.oku || !tp || !h.metin) return;
   const faz = h.metin.faz;
   S.st.olay = (d, z) => {
     onceki?.(d, z);
@@ -90,13 +91,13 @@ export function ritimKur(h, calis) {
       return;
     }
     let i = 0;
-    while (i < 3 && z >= t[i]) {
-      z -= t[i];
+    while (i < 3 && z >= tp[i]) {
+      z -= tp[i];
       i++;
     }
     if (i === son) return;
     son = i;
-    if (t[i] < 0.4) return;
-    soyle(faz[i].toLocaleLowerCase('tr-TR'), i === 1);
+    if (tp[i] < 0.4) return;
+    soyle(t(faz[i]).toLocaleLowerCase(YER), i === 1);
   };
 }

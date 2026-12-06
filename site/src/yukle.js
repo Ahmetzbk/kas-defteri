@@ -7,6 +7,12 @@
 export const MAKS_GUN = 14;
 export const MAKS_HAR = 25;
 export const MAKS_METIN = 60 * 1024;
+import { t as T } from "./dil.js";
+/* a day's name in a message: the made-up "Gün 2" is said in the language, a written name is kept */
+const gAd = (a) => {
+  const m = /^Gün (\w+)$/.exec(String(a));
+  return m ? T("Gün {n}", { n: m[1] }) : a;
+};
 export const ESIK = 0.5; // below this a match is only a candidate
 
 const GUNAD = [
@@ -88,7 +94,7 @@ const GUN_ONEK =
 const REST_KELIME =
   "(?:aktif\\s*dinlenme|active\\s*recovery|off\\s*day|offday|off|rest\\s*day|restday|rest|dinlenme\\s*gunu|dinlenme|dinlen|istirahat|izin|tatil|bos\\s*gun|bos|free\\s*day|recovery)";
 const REST_SATIR = new RegExp(
-  `^(${GUN_ONEK})?[\\s:\\-–—.)]*(${REST_KELIME})(?![a-z0-9]|-[a-z])`,
+  `^(${GUN_ONEK})?[\\s:\\-–—.)·•|]*(${REST_KELIME})(?![a-z0-9]|-[a-z])`,
 );
 function dinlenmeSatir(s) {
   const f = sade(s);
@@ -107,7 +113,11 @@ function dinlenmeSatir(s) {
       return null;
   }
   const not = kalan
-    .replace(/^[\s:;,.\-–—/|)(]+|[\s:;,.\-–—/|]+$/g, "")
+    .replace(/^[\s:;,.\-–—/|)(·•\t]+|[\s:;,.\-–—/|·•\t]+$/g, "")
+    .replace(/\s*\t\s*/g, " ")
+    .replace(/\s*(?<![\p{L}])(?:YENİ|YENI|NEW)(?![\p{L}])/gu, "")
+    .replace(/\s+([;,.])/g, "$1")
+    .replace(/^[\s;,.\-–—]+|[\s;,.\-–—]+$/g, "")
     .replace(/^\((.*)\)$/, "$1")
     .trim();
   return { not };
@@ -165,6 +175,20 @@ function cikar(durum, re) {
       durum.w.slice(0, m.index) + " " + durum.w.slice(m.index + m[0].length);
   return m;
 }
+/* the same as cikar, matched on the folded text (İ, ş...: sade keeps the length) */
+function cikarSade(durum, re) {
+  const m = re.exec(sade(durum.w));
+  if (m)
+    durum.w =
+      durum.w.slice(0, m.index) + " " + durum.w.slice(m.index + m[0].length);
+  return m;
+}
+const ISTEGE = /(?<![a-z])(?:istege bagli|opsiyonel|optional|ops\.)(?![a-z])/;
+/* a bracket that names another move to do instead ("dolu ise: Chest Press makine") gives no hint */
+const KOSUL = /\b(?:ise|yoksa|olmazsa|dolu|if|or|veya|yerine|instead|alternatif)\b/;
+const IPUCU =
+  /\b(?:cable|kablo|kablolu|makine\w*|machine|smith|plate\s?loaded|hammer strength|tek kol|single arm|one arm|tek bacak|single leg|rear delt|adduction|abduction|v\s?bar|rope|halat|ip|dambil\w*|dumbbell|db|ez|duz bar|genis\w*|wide|dar|close|notr|neutral|ters tutus|reverse grip|oturarak|seated|ayakta|standing|yatarak|lying|egimli|incline|decline|barbell)\b/g;
+const ipucuBul = (x) => sade(x).replace(/-/g, " ").match(IPUCU) || [];
 /* rir, rest and weight: the same in the line and in its brackets */
 function ekCoz(d, ip = {}) {
   let m;
@@ -367,8 +391,10 @@ export function satirCoz(satir) {
   if (cikar(d, /\b(?:s[uü]per\s?set|superset|biset|tri\s?set)\b\s*:?/i))
     d.ss ||= "S";
   if (cikar(d, /\bdrop\s?set\b/i)) d.not.push("Dropset");
-  /* the brackets: rest, weight and effort are taken, the other words are kept as a note */
+  /* the brackets: rest, weight and effort are taken, the other words are kept as a note;
+     the words that say which version of the move it is ("cable, tek kol", "makine") help to find it */
   const ic = [];
+  const ipucu = [];
   d.w = d.w.replace(/[(\[]([^()\[\]]*)[)\]]/g, (_, c) => (ic.push(c), " "));
   for (const c of ic) {
     const e = { w: c, kg: null, rir: null, din: null };
@@ -377,11 +403,24 @@ export function satirCoz(satir) {
     d.rir ??= e.rir;
     d.din ??= e.din;
     const yaz = e.w.replace(/[\s,;:.\-–@]+/g, " ").trim();
-    if (/[a-zçğıöşü]{2}/i.test(yaz) && !/^\d/.test(yaz)) d.not.push(yaz);
-    else if (/\d/.test(yaz)) {
+    if (/[a-zçğıöşü]{2}/i.test(yaz) && !/^\d/.test(yaz)) {
+      if (/^(?:s[uü]per\s?set|superset|biset|tri\s?set)$/i.test(yaz)) d.ss ||= "S";
+      else if (ISTEGE.test(sade(yaz))) d.not.push("İsteğe bağlı");
+      else {
+        d.not.push(e.w.replace(/\s+/g, " ").replace(/^[\s,;.\-–]+|[\s,;.\-–]+$/g, ""));
+        if (!KOSUL.test(sade(yaz))) ipucu.push(...ipucuBul(yaz));
+      }
+    } else if (/\d/.test(yaz)) {
       d.w += " " + e.w.trim(); // sets and reps in brackets: "Bench press (4x10)"
     }
   }
+  /* the marks of a printed table: "F" (to failure), "YENİ", "İSTEĞE BAĞLI", a lone dash */
+  if (/\d/.test(d.w) && cikar(d, /(?<![\p{L}\d])F(?![\p{L}\d])/u)) {
+    d.tukenene = true;
+    d.rir ??= 0; // the last set to failure
+  }
+  cikar(d, /(?<![\p{L}])(?:YENİ|YENI|NEW)(?![\p{L}])/u);
+  if (cikarSade(d, ISTEGE)) d.not.push("İsteğe bağlı");
   ekCoz(d);
   if (cikar(d, /\b(?:bw|body\s?weight|vucut agirligi|vücut ağırlığı)\b/i))
     d.not.push("Vücut ağırlığı");
@@ -411,6 +450,7 @@ export function satirCoz(satir) {
   return {
     ham,
     ad,
+    ipucu: [...new Set(ipucu)].join(" "),
     set: d.set,
     t: d.t,
     kg: d.kg,
@@ -431,7 +471,7 @@ export function baslikCoz(satir) {
   const f = sade(s);
   let m;
   const temiz = (a) =>
-    a.replace(/^[\s:\-–—.)\]|&+]+|[\s:\-–—.(\[|&+]+$/g, "").trim();
+    a.replace(/^[\s:\-–—.)\]|&+·•]+|[\s:\-–—.(\[|&+·•]+$/g, "").trim();
   /* a weekday, with or without a name after it */
   if (
     (m =
@@ -733,7 +773,7 @@ export function coz(metin, bul) {
     return {
       ad: "",
       gunler: [],
-      uyari: ["Metin okunamadı. Başka bir şekilde yapıştırmayı dene."],
+      uyari: [T("Metin okunamadı. Başka bir şekilde yapıştırmayı dene.")],
     };
   }
 }
@@ -743,13 +783,23 @@ function cozIc(metin, bulHam, uyari) {
     t = t.slice(0, MAKS_METIN);
     const k = t.lastIndexOf("\n");
     if (k > 0) t = t.slice(0, k);
-    uyari.push("Metin çok uzun, ilk kısmını okudum.");
+    uyari.push(T("Metin çok uzun, ilk kısmını okudum."));
   }
   const bul = typeof bulHam === "function" ? bulHam : BOS_ESLEME;
-  const esle = (ad, ek = "") => {
+  const esle = (ad, ek = "", ipucu = "") => {
     let r = null;
     try {
       r = bul(ad);
+      if (ipucu) {
+        const r2 = bul(`${ad} ${ipucu}`);
+        if (
+          r2 &&
+          r2.id &&
+          (r2.guven || 0) >= ESIK &&
+          (!r || !r.id || (r2.guven || 0) >= (r.guven || 0) - 0.15)
+        )
+          r = r2;
+      }
       if (ek && (!r || !r.id || (r.guven || 0) < ESIK)) {
         const r2 = bul(`${ad} ${ek}`);
         if (r2 && (r2.guven || 0) > ((r && r.guven) || 0)) r = r2;
@@ -770,7 +820,12 @@ function cozIc(metin, bulHam, uyari) {
     };
   };
 
-  const sonuc = { ad: "", gunler: [], uyari };
+  const sonuc = { ad: "", gunler: [], uyari, not: [] };
+  let notBolum = false; // under a "Kurallar ve notlar" heading: the lines are the program's notes
+  const progNot = (x) => {
+    const y = String(x).replace(/\s*\t\s*/g, "  ").trim();
+    if (y && sonuc.not.join("\n").length < 4000) sonuc.not.push(y);
+  };
   let cur = null;
   let tablo = null; // { kol, ipucu, ayrac }
   let sonHar = null; // the last move and whether the line just before it was that move
@@ -794,7 +849,9 @@ function cozIc(metin, bulHam, uyari) {
     }
     if (sonuc.gunler.length >= MAKS_GUN) {
       if (!kesildi)
-        uyari.push(`En çok ${MAKS_GUN} gün okuyabiliyorum, fazlasını almadım.`);
+        uyari.push(
+          T("En çok {n} gün okuyabiliyorum, fazlasını almadım.", { n: MAKS_GUN }),
+        );
       kesildi = true;
       cur = null;
       return;
@@ -810,18 +867,36 @@ function cozIc(metin, bulHam, uyari) {
     sonuc.gunler.push(cur);
   };
   const hareketEkle = (r) => {
+    const pp = r.ad.split(/\s+\+\s+/);
+    if (pp.length > 1 && pp.length <= 4 && pp.every((x) => /\p{L}{3}/u.test(x))) {
+      /* the last part's noun goes to the bare ones: "Hammer + Reverse Curl" is a hammer curl and a reverse curl */
+      const son = pp[pp.length - 1].trim().split(/\s+/).pop();
+      const isim = /^(curl|press|raise|row|fly|extension|ext|pushdown|pulldown|squat|lunge|crunch|kickback|deadlift|shrug|raises|curls)$/i.test(son) ? son : "";
+      for (const x of pp) {
+        let ad = x.trim();
+        if (isim && ad.split(/\s+/).length <= 2 && !new RegExp(`\\b${isim}\\b`, "i").test(ad)) ad += ` ${isim}`;
+        tekEkle({ ...r, ad, ss: r.ss || "S", not: [...r.not] });
+      }
+      return;
+    }
+    tekEkle(r);
+  };
+  const tekEkle = (r) => {
     if (kesildi && !cur) return;
     if (!cur) yeniGun({ ad: `Gün ${++gunSay}`, gun: null, gen: true });
     if (!cur) return;
     if (cur.har.length >= MAKS_HAR) {
       if (!cur.dolu)
         uyari.push(
-          `${cur.ad}: en çok ${MAKS_HAR} hareket alıyorum, fazlasını almadım.`,
+          T("{ad}: en çok {n} hareket alıyorum, fazlasını almadım.", {
+            ad: gAd(cur.ad),
+            n: MAKS_HAR,
+          }),
         );
       cur.dolu = true;
       return;
     }
-    const e = esle(r.ad, r.not.join(" "));
+    const e = esle(r.ad, r.not.join(" "), r.ipucu);
     const varsayilan = r.set == null && !r.t;
     const h = {
       ham: r.ham,
@@ -890,6 +965,54 @@ function cozIc(metin, bulHam, uyari) {
       continue;
     const sonOnceki = onceki;
     onceki = "";
+    const duz = s.replace(/\s*\t\s*/g, "  ");
+    const fd = sade(duz);
+
+    /* a legend: "RIR1 = 1 tekrar daha çıkacakken bırak · F = failure" */
+    if (/^[\p{Lu}\d]{1,5}\s*=\s*[\p{L}\d]/u.test(s)) {
+      progNot(duz);
+      continue;
+    }
+    /* "GÜN 1 · PUSH A    Göğüs odaklı · 19 set", "Day 4 - OFF  —  30 min walk": a day heading with a summary beside it */
+    const gm = /^(?:(?:gun|day)\s*[-#.]?\s*\d{1,2}|\d{1,2}\s*[.)]\s*(?:gun|day))(?![\p{L}\d])/u.exec(fd);
+    if (gm && !/\d\s*[x*×]\s*\d|\b(?:tekrar|reps?)\b/.test(fd.slice(gm[0].length))) {
+      const dg0 = dinlenmeSatir(duz);
+      if (dg0) {
+        dinlenGun(dg0.not);
+        notMod = false;
+        notBolum = false;
+        sonHar = null;
+        continue;
+      }
+      const hc0 = s.split(/\t|\s{2,}/);
+      const b0 = baslikCoz(hc0[0]);
+      if (b0) {
+        yeniGun(b0);
+        notMod = false;
+        notBolum = false;
+        sonHar = null;
+        const yan = hc0.slice(1).join(" ").replace(/\s+/g, " ").trim();
+        if (cur && yan) cur.ozet = yan;
+        continue;
+      }
+    }
+    /* "Kurallar ve notlar", "Notes", "Beslenme": from here the lines are notes until the next day */
+    if (
+      /^(?:kurallar|kural|notlar|genel notlar|program notlari|notes|rules|tips|ipuclari|aciklamalar|beslenme|nutrition|kardiyo|cardio|saglik|health|deload|ilerleme kurali)(?![a-z])/.test(fd) &&
+      !DESEN.test(s)
+    ) {
+      notBolum = true;
+      progNot(duz);
+      continue;
+    }
+    if (notBolum) {
+      const b1 = baslikCoz(s.split("\t")[0]);
+      if (!(b1 && /^(?:gun|day|antrenman|workout|\d)/.test(fd))) {
+        progNot(duz);
+        continue;
+      }
+      notBolum = false;
+    }
 
     /* ---- tables */
     const ayrac =
@@ -1011,11 +1134,15 @@ function cozIc(metin, bulHam, uyari) {
       if (
         !cur &&
         !sonuc.ad &&
-        /\b(program\w*|plan\w*|split|routine|rutin\w*)\b/.test(yalin) &&
-        yalin.length < 70
+        /\b(program\w*|plan\w*|split|routine|rutin\w*)\b/.test(yalin)
       ) {
-        sonuc.ad = s.replace(/[:：]+$/, "").slice(0, 60);
-        continue;
+        /* "Aralık Antrenman Programı — PPL A/B · <name> · Güncelleme: ..." -> its first part */
+        const pr = s.replace(/[:：]+$/, "").split(/\s+[—–|·•]\s+|\t/);
+        const bir = pr.find((x) => /\b(program\w*|plan\w*|split|routine|rutin\w*)\b/.test(sade(x))) || pr[0];
+        if (bir.length < 70) {
+          sonuc.ad = bir.trim().slice(0, 60);
+          continue;
+        }
       }
       if (ISINMA.test(yalin) || (KARDIYO.test(yalin) && !esle(s).id)) {
         if (!cur) yeniGun({ ad: `Gün ${++gunSay}`, gun: null, gen: true });
@@ -1082,6 +1209,20 @@ function cozIc(metin, bulHam, uyari) {
         toplu.push(r);
         son = r;
       });
+      const dolu = toplu.find((r) => r.set != null || r.t);
+      if (dolu)
+        for (const r of toplu)
+          if (r.set == null && !r.t) {
+            r.set = dolu.set;
+            r.t = dolu.t;
+            r.rir ??= dolu.rir;
+            r.tukenene ||= dolu.tukenene;
+          }
+      /* the noun of the last part: "Hammer + Reverse curl 2x10" */
+      const sonAd = toplu.length > 1 ? toplu[toplu.length - 1].ad.split(/\s+/).pop() : "";
+      if (/^(curl|press|raise|row|fly|extension|pushdown|pulldown|crunch|kickback|shrug)$/i.test(sonAd))
+        for (const r of toplu.slice(0, -1))
+          if (r.ad.split(/\s+/).length <= 2 && !new RegExp(`\\b${sonAd}\\b`, "i").test(r.ad)) r.ad += ` ${sonAd}`;
     } else {
       for (const p0 of coklaBol(s)) {
         const r = satirCoz(p0);
@@ -1104,7 +1245,11 @@ function cozIc(metin, bulHam, uyari) {
         }
         continue;
       }
-      if (!e.id && r.ad.split(/\s+/).length > 9) {
+      if (
+        !e.id &&
+        (r.ad.split(/\s+/).length > 7 ||
+          /[.!?;:%]\s+\S|%|'(?:de|da|te|ta|e|a)\b/i.test(r.ad))
+      ) {
         if (cur) gunNot(cur, r.ham);
         continue;
       }
@@ -1121,20 +1266,23 @@ function cozIc(metin, bulHam, uyari) {
   for (const g of sonuc.gunler) {
     if (g.dinlenme && !g.har.length) {
       offGordu = true;
-      if (gunler.length) gunler[gunler.length - 1].off++;
-      else bastaOff++;
+      if (gunler.length) {
+        const o = gunler[gunler.length - 1];
+        o.off++;
+        if (g.not) o.offNot = o.offNot ? `${o.offNot} · ${g.not}` : g.not;
+      } else bastaOff++;
       continue;
     }
     if (!g.har.length) {
       if (!REST_GUN.test(sade(g.ad)) && (g.not || !g.gen))
-        uyari.push(`${g.ad} günü boş kaldı.`);
+        uyari.push(T("{ad} günü boş kaldı.", { ad: gAd(g.ad) }));
       continue;
     }
     gunler.push({
       ad: adDuzelt(g.ad),
       gun: g.gun,
       har: g.har,
-      not: g.not,
+      not: [g.ozet, g.not].filter(Boolean).join(" · "),
       off: 0,
     });
   }
@@ -1147,9 +1295,12 @@ function cozIc(metin, bulHam, uyari) {
       ? "dongu"
       : "hafta";
   sonuc.ad = adDuzelt(sonuc.ad);
+  sonuc.not = sonuc.not.join("\n");
   if (!gunler.length && String(metin ?? "").trim())
     uyari.push(
-      'Hiç hareket bulamadım. Her satıra bir hareket yaz, örneğin "Bench press 4x8-10".',
+      T(
+        'Hiç hareket bulamadım. Her satıra bir hareket yaz, örneğin "Bench press 4x8-10".',
+      ),
     );
   return sonuc;
 }
@@ -1163,5 +1314,10 @@ export function ozetSatir(gunler, bul = (h) => h.id) {
     0,
   );
   const off = gunler.reduce((s, g) => s + (g.off || 0), 0);
-  return `${gun} gün, ${har} hareket${off ? `, ${off} gün off` : ""}${yok ? `, ${yok} hareket tanınmadı` : ""}`;
+  return [
+    T("{n} gün", { n: gun }),
+    T("{n} hareket", { n: har }),
+    ...(off ? [T("{n} gün off", { n: off })] : []),
+    ...(yok ? [T("{n} hareket tanınmadı", { n: yok })] : []),
+  ].join(", ");
 }

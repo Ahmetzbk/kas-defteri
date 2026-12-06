@@ -209,6 +209,10 @@ const yalniz = process.argv[3];
     await git('gelisim');
     await bekle(300);
     await cek('22gelisim', true);
+    // body weight lives in Gelişim > Vücut (with the measures and the nutrition bars)
+    await bas('[data-bolum="vucut"]');
+    await bekle(300);
+    await cek('22vucut', true);
     await p.type('#kilo input', '72,5');
     await bas('#kilo button');
     if ((await p.evaluate(() => JSON.parse(localStorage.getItem('kd-site')).kilo[0].kg)) !== 72.5) de(ad, 'weight');

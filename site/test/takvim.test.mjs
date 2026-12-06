@@ -1,5 +1,5 @@
 /* The calendar: weekly days and a "3 on, 1 off" cycle. node test/takvim.test.mjs */
-import { dizi, durum, siradaki, bitti, plan, haftalik, donguMetin } from '../src/takvim.js';
+import { dizi, durum, siradaki, bitti, plan, haftalik, donguMetin, elGun, elKoy, bugunNe, tarihAnahtar } from '../src/takvim.js';
 
 let ok = 0;
 let fail = 0;
@@ -61,6 +61,46 @@ es(F.sira, 0, 'weekly: wraps');
 es(haftalik(w), 3, 'weekly: three');
 /* Monday 2 Nov 2026 */
 es(plan(w, F, T(2), T(2), 7).map((x) => x.tip), ['gun', 'off', 'gun', 'off', 'gun', 'off', 'off'], 'weekly plan');
+
+/* days changed by hand: Push 2nd, Pull 3rd done; the 4th is Legs by the cycle */
+const EL = {};
+bitti(p, EL, 0, T(2));
+bitti(p, EL, 1, T(3));
+const yol = (D, t, n = 6) => plan(p, D, t, bas0(t), n).map((x) => `${x.tip}${x.i}${x.el ? '*' : ''}`);
+const bas0 = (t) => new Date(new Date(t).setHours(0, 0, 0, 0)).getTime();
+es(yol(EL, T(4)), ['gun2', 'off-1', 'gun0', 'gun1', 'gun2', 'off-1'], 'before any change');
+/* today off by hand: the cycle waits, Legs moves to tomorrow */
+elKoy(p, EL, T(4), { off: true }, T(4));
+es(yol(EL, T(4)), ['off-1*', 'gun2', 'off-1', 'gun0', 'gun1', 'gun2'], 'today off');
+es(bugunNe(p, EL, T(4)), { off: true, el: true, i: 2, kalan: 1 }, 'today off: legs tomorrow');
+/* today Push instead of Legs: it goes on from Push */
+elKoy(p, EL, T(4), { i: 0 }, T(4));
+es(yol(EL, T(4)), ['gun0*', 'gun1', 'gun2', 'off-1', 'gun0', 'gun1'], 'push instead of legs');
+es(siradaki(p, EL, T(4)), 0, 'today is push now');
+/* a day ahead made off, another changed */
+elKoy(p, EL, T(4), null, T(4));
+elKoy(p, EL, T(6), { off: true }, T(4));
+es(yol(EL, T(4)), ['gun2', 'off-1', 'off-1*', 'gun0', 'gun1', 'gun2'], 'the 6th off by hand');
+elKoy(p, EL, T(5), { i: 1 }, T(4));
+es(yol(EL, T(4)), ['gun2', 'gun1*', 'off-1*', 'gun2', 'off-1', 'gun0'], 'the 5th pull instead of off');
+/* finishing today's workout uses up today's choice; days gone by are dropped */
+elKoy(p, EL, T(4), { i: 0 }, T(4));
+bitti(p, EL, 0, T(4));
+es(elGun(p, EL, T(4)), null, 'today used up');
+es(Object.keys(EL.takvimEl).sort(), [tarihAnahtar(T(5)), tarihAnahtar(T(6))], 'the later ones stay');
+elKoy(p, EL, T(7), { off: true }, T(7));
+es(Object.keys(EL.takvimEl), [tarihAnahtar(T(7))], 'past days dropped');
+/* a new program: an old choice with another day's name is not read */
+es(elGun({ gunler: [{ ad: 'Upper' }, { ad: 'Lower' }] }, { takvimEl: { [tarihAnahtar(T(8))]: { i: 1, ad: 'Pull' } } }, T(8)), null, 'old name ignored');
+elKoy(p, EL, T(7), null, T(7));
+es(EL.takvimEl, undefined, 'empty: gone');
+/* a weekly program: a day made off, an off day given a workout */
+const W = { gunler: [{ ad: 'A', gun: 0 }, { ad: 'B', gun: 2 }] };
+const WD = {};
+elKoy(W, WD, T(2), { off: true }, T(2));
+elKoy(W, WD, T(3), { i: 1 }, T(2));
+es(plan(W, WD, T(2), T(2), 4).map((x) => `${x.tip}${x.i}`), ['off-1', 'gun1', 'gun1', 'off-1'], 'weekly by hand');
+es(siradaki(W, { ...WD, sira: 0 }, T(3)), 1, 'weekly: the day given');
 
 console.log(`${ok} ok, ${fail} fail`);
 process.exit(fail ? 1 : 0);

@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="tr"><head><meta charset="utf-8"><title>Program</title>
+<!-- A made-up program in the layout people print from a spreadsheet or a doc: an 8-day cycle as a borderless table
+     with marks (RIR, F, YENİ, İSTEĞE BAĞLI), OFF rows with a note, then a page of rules in two columns.
+     Printed to dongu-program.pdf by: node test/pdfprogram.test.mjs --yaz (needs the dev server on 8793). -->
+<style>
+body{font:13px Arial,sans-serif;margin:28px 36px;color:#222}
+h1{font-size:16px;margin:0 0 4px;border-bottom:2px solid #333;padding-bottom:6px}
+h1 small{font-weight:normal;color:#777}
+.lej{font-size:11px;color:#555;margin:4px 0 10px}
+.lej b{color:#2a6}
+table{border-collapse:collapse;width:100%}
+td{padding:2px 6px}
+tr.gun td{font-weight:bold;font-size:14px;padding-top:8px;border-left:4px solid #333}
+tr.gun td.oz{font-weight:normal;font-size:11px;color:#777;text-align:right;border:0}
+td.s{text-align:center;font-weight:bold}
+td.r{text-align:right;font-weight:bold;color:#2a6}
+td.r.f{color:#c33}
+small{color:#888;font-size:10px}
+.etk{background:#3a6;color:#fff;font-size:9px;border-radius:3px;padding:0 3px;margin-left:4px}
+.etk.g{background:#aaa}
+tr.off td{background:#eee;font-size:12px;padding:4px 8px}
+.sayfa{page-break-before:always}
+.iki{columns:2;column-gap:36px;font-size:12px}
+.iki h3,.tam h3{font-size:13px;margin:10px 0 4px;break-after:avoid}
+.iki ul,.tam ul{margin:0;padding-left:16px}
+.tam{font-size:12px}
+</style></head>
+<body>
+<h1>Örnek Antrenman Programı — PPL A/B <small>· Güncelleme: 1 Aralık · 8 günlük döngü</small></h1>
+<p class="lej"><b>RIR1</b> = bir tekrar daha çıkacakken bırak · <b>F</b> = tükenişe kadar · <span class="etk">YENİ</span> = bu ay eklendi · Kilolar kayıtta tutulur</p>
+<table>
+<tr class="gun"><td colspan="2">GÜN 1 · PUSH A</td><td class="oz" colspan="2">Göğüs odaklı · 19 set</td></tr>
+<tr><td>Incline Chest Press <small>(makine)</small></td><td class="s">3 × 6-8</td><td></td><td class="r">RIR1</td></tr>
+<tr><td>Smith Flat Bench <small>(dolu ise: Chest Press makine)</small></td><td class="s">3 × 6-8</td><td></td><td class="r">RIR1</td></tr>
+<tr><td>Chest Fly Machine</td><td class="s">2 × 8-12</td><td></td><td class="r f">F</td></tr>
+<tr><td>Shoulder Press Machine</td><td class="s">2 × 6-8</td><td></td><td class="r">RIR1</td></tr>
+<tr><td>Lateral Raise <small>(cable, tek kol)</small></td><td class="s">3 × 12-15</td><td></td><td class="r f">F</td></tr>
+<tr><td>Triceps Pushdown <small>(V-bar)</small></td><td class="s">3 × 8-10</td><td></td><td class="r f">F</td></tr>
+<tr><td>Overhead Cable Extension <small>(V-bar)</small></td><td class="s">3 × 8-10</td><td></td><td class="r f">F</td></tr>
+<tr class="gun"><td colspan="2">GÜN 2 · PULL A</td><td class="oz" colspan="2">Genişlik odaklı · 14 set</td></tr>
+<tr><td>Lat Pulldown <small>(geniş bar)</small></td><td class="s">3 × 6-8</td><td></td><td class="r">RIR1</td></tr>
+<tr><td>Wide Grip Row <small>(plate loaded)</small></td><td class="s">3 × 6-8</td><td></td><td class="r">RIR1</td></tr>
+<tr><td>Cable Row</td><td class="s">2 × 8-10</td><td></td><td class="r f">F</td></tr>
+<tr><td>Cable Curl</td><td class="s">2 × 8-10</td><td></td><td class="r f">F</td></tr>
+<tr><td>Hammer + Reverse Curl <small>(süperset)</small></td><td class="s">2 × 8-12</td><td></td><td class="r f">F</td></tr>
+<tr><td>Face Pull</td><td class="s">2 × 12-15</td><td></td><td class="r">–</td></tr>
+<tr class="gun"><td colspan="2">GÜN 3 · LEGS A</td><td class="oz" colspan="2">Leg press ana hareket · 19 set + 2 ops.</td></tr>
+<tr><td>Leg Press</td><td class="s">3 × 6-8</td><td></td><td class="r">RIR1</td></tr>
+<tr><td>Seated Leg Curl</td><td class="s">3 × 10-12</td><td></td><td class="r">RIR1</td></tr>
+<tr><td>Leg Extension <small>(tek bacak)</small></td><td class="s">3 × 10-12</td><td></td><td class="r f">F</td></tr>
+<tr><td>Hip Thrust <small>(artık her hafta)</small></td><td class="s">2 × 10-12</td><td></td><td class="r">RIR1</td></tr>
+<tr><td>Seated Calf Raise <small>(makine)</small><span class="etk">YENİ</span></td><td class="s">3 × 12-15</td><td></td><td class="r f">F</td></tr>
+<tr><td>Lateral Raise <small>(cable, tek kol)</small><span class="etk">YENİ</span></td><td class="s">2 × 12-15</td><td></td><td class="r f">F</td></tr>
+<tr><td>Hip Abduction <small>(makine)</small><span class="etk g">İSTEĞE BAĞLI</span></td><td class="s">2 × 12-15</td><td></td><td class="r">RIR1</td></tr>
+<tr><td>Cable Crunch</td><td class="s">3 × 12-15</td><td></td><td class="r">–</td></tr>
+<tr class="off"><td colspan="4"><b>GÜN 4 · OFF</b> — 25-30 dk tempolu yürüyüş (düz, eğimsiz) <span class="etk">YENİ</span>; günlük adım hedefi sürüyor</td></tr>
+<tr class="gun"><td colspan="2">GÜN 5 · PUSH B</td><td class="oz" colspan="2">Omuz odaklı · 17 set</td></tr>
+<tr><td>Shoulder Press Machine</td><td class="s">3 × 6-8</td><td></td><td class="r">RIR1</td></tr>
+<tr><td>Lateral Raise <small>(cable, tek kol)</small></td><td class="s">3 × 12-15</td><td></td><td class="r f">F</td></tr>
+<tr><td>Smith Low Incline Press</td><td class="s">3 × 6-8</td><td></td><td class="r">RIR1</td></tr>
+<tr><td>Chest Fly Machine</td><td class="s">2 × 8-12</td><td></td><td class="r f">F</td></tr>
+<tr><td>Reverse Fly <small>(rear delt makinesi)</small></td><td class="s">2 × 8-12</td><td></td><td class="r f">F</td></tr>
+<tr><td>Triceps Pushdown <small>(V-bar)</small></td><td class="s">2 × 8-10</td><td></td><td class="r f">F</td></tr>
+<tr><td>Overhead Cable Extension <small>(EZ / düz bar)</small></td><td class="s">2 × 8-10</td><td></td><td class="r f">F</td></tr>
+<tr class="gun"><td colspan="2">GÜN 6 · PULL B</td><td class="oz" colspan="2">Kalınlık odaklı · 14 set</td></tr>
+<tr><td>Wide Grip Row <small>(plate loaded)</small></td><td class="s">3 × 6-8</td><td></td><td class="r">RIR1</td></tr>
+<tr><td>Lat Pulldown <small>(nötr / dar tutuş)</small></td><td class="s">3 × 6-8</td><td></td><td class="r">RIR1</td></tr>
+<tr><td>Cable Row</td><td class="s">2 × 8-10</td><td></td><td class="r f">F</td></tr>
+<tr><td>Eğimli Sehpada Dambıl Curl</td><td class="s">2 × 8-12</td><td></td><td class="r f">F</td></tr>
+<tr><td>Hammer + Reverse Curl <small>(süperset)</small></td><td class="s">2 × 8-12</td><td></td><td class="r f">F</td></tr>
+<tr><td>Face Pull</td><td class="s">2 × 12-15</td><td></td><td class="r">–</td></tr>
+<tr class="gun"><td colspan="2">GÜN 7 · LEGS B</td><td class="oz" colspan="2">Quad + arka zincir · 19 set + 2 ops.</td></tr>
+<tr><td>Leg Press</td><td class="s">3 × 6-8</td><td></td><td class="r">RIR1</td></tr>
+<tr><td>Leg Extension <small>(tek bacak)</small></td><td class="s">3 × 10-12</td><td></td><td class="r f">F</td></tr>
+<tr><td>Seated Leg Curl</td><td class="s">3 × 10-12</td><td></td><td class="r">RIR1</td></tr>
+<tr><td>45° Back Extension</td><td class="s">2 × 12-15</td><td></td><td class="r">RIR2</td></tr>
+<tr><td>Seated Calf Raise <small>(makine)</small><span class="etk">YENİ</span></td><td class="s">3 × 12-15</td><td></td><td class="r f">F</td></tr>
+<tr><td>Inner Thigh <small>(adduction makinesi)</small><span class="etk g">İSTEĞE BAĞLI</span></td><td class="s">2 × 12-15</td><td></td><td class="r">RIR1</td></tr>
+<tr><td>Cable Crunch</td><td class="s">3 × 12-15</td><td></td><td class="r">–</td></tr>
+<tr><td>Pallof Press <small>(cable, her yana)</small><span class="etk">YENİ</span></td><td class="s">2 × 10-12</td><td></td><td class="r">–</td></tr>
+<tr class="off"><td colspan="4"><b>GÜN 8 · OFF</b> — istersen 25-30 dk tempolu yürüyüş <span class="etk">YENİ</span>, sonra Gün 1'e dön</td></tr>
+</table>
+
+<div class="sayfa">
+<h1>Kurallar ve Notlar <small>· Takıldığında buraya bak</small></h1>
+<div class="iki">
+<h3>Yoğunluk ve ilerleme</h3>
+<ul><li>Tükeniş yalnız tek eklem hareketlerinde. Çok eklemli hareketlerde (press, pulldown, row, leg press) RIR1'de bırak.</li>
+<li>Tek eklem hareketlerinde ilk setler RIR1-2, son set tükenişe kadar.</li>
+<li>Kilo artırma kuralı: bütün setlerde aralığın üst ucuna varınca bir kademe artır. Yeni kiloda alt ucun altına düşersen eski kiloya dön.</li>
+<li>Makinede kademe büyükse önce tekrarı, sonra kiloyu artır.</li>
+<li>Dinlenme: çok eklemlide 2-3 dk, tek eklemlide 60-90 sn.</li></ul>
+<h3>Deload</h3>
+<ul><li>Her 8 haftada bir: set sayısı yarıya, her set RIR3, tükeniş yok.</li>
+<li>Uzun bir aradan dönünce ilk iki seans RIR2.</li></ul>
+<h3>Alet ve kayıt</h3>
+<ul><li>Smith'te bar ağırlığı yazılmaz, yalnız plakalar.</li>
+<li>Her hareket için tek bir alet seç ve onda kal.</li></ul>
+<h3>Kardiyo</h3>
+<ul><li>Eğimli yürüyüş bandı: 20 dakikayla başla, her hafta 5 dakika ekle.</li>
+<li>Bacak gününden sonra yok.</li>
+<li>Tempo: konuşabiliyor ama şarkı söyleyemiyorsan doğru.</li></ul>
+<h3>Beslenme</h3>
+<ul><li>Antrenmandan 1,5-2 saat önce ye, hemen öncesinde ağır yeme.</li>
+<li>Haftada birkaç sabah tartıl, haftalık ortalamaya bak.</li></ul>
+<h3>Uyku ve toparlanma</h3>
+<ul><li>Uyku 7-9 saat.</li>
+<li>Antrenmandan sonra beş dakika esneme: kalça önü, göğüs, arka bacak.</li></ul>
+</div>
+<div class="tam">
+<h3>Bu ay değişenler</h3>
+<ul><li>Legs A: tek kol kablo lateral raise 2 set eklendi, omuz Push gününden iki gün sonra dinç oluyor. Baldır artık oturarak makinede yapılıyor ve kayıtları ayrı tutuluyor.</li>
+<li>Legs B: Pallof press 2 set eklendi. OFF günlerine tempolu yürüyüş geldi.</li></ul>
+<p>Bu program genel bilgi içindir; ağrı ya da sakatlıkta bir uzmana danış.</p>
+</div>
+</div>
+</body></html>

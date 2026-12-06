@@ -4,6 +4,10 @@ import { V, D, kar, yum, IKI, M, parca, sil, kutu, plaka, halter, dambil, ayakY,
 import A1 from './hareket-a1.js';
 import A2 from './hareket-a2.js';
 import A3 from './hareket-a3.js';
+import A4 from './hareket-a4.js';
+import A5 from './hareket-a5.js';
+import A6 from './hareket-a6.js';
+import A7 from './hareket-a7.js';
 
 /* ---------------------------------------------------------------- the moves */
 export const HAREKET = {
@@ -451,7 +455,7 @@ Object.assign(HAREKET, {
   },
 });
 
-Object.assign(HAREKET, A1, A2, A3);
+Object.assign(HAREKET, A1, A2, A3, A4, A5, A6, A7);
 /* these were posed the other way round: their first part is the work */
 for (const id of ['oh_db', 'back_ext', 'leg_press']) {
   const { poz, kapak } = HAREKET[id];

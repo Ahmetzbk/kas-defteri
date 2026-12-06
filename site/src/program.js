@@ -2,6 +2,13 @@
    The week is built from a time budget (the session's minutes) and a weekly set line per muscle group.
    A day is a list of slots (a move family each), not of muscle patterns: a coach's day, not a bag of sets. */
 import { HAREKETLER, GRUP } from './veri.js';
+import { t } from './dil.js';
+
+/* a day's or program's name for the screen: the titles made here and "Gün 2" are stored in Turkish, the person's own are kept */
+export const gunAd = (ad) => {
+  const m = /^Gün (\w+)$/.exec(ad == null ? '' : String(ad));
+  return m ? t('Gün {n}', { n: m[1] }) : t(String(ad ?? ''));
+};
 
 /* move families: one move per family per day (a few exceptions below) */
 export const FAM = {
@@ -396,10 +403,10 @@ export function hacim(gunler) {
 
 /* how the effort is said to each level */
 export function dil(x, seviye) {
-  const s = x.sure ? 'sn' : 'tekrar';
-  const bas = `${x.set} set, ${x.t[0]}-${x.t[1]} ${s}`;
+  const v = { set: x.set, a: x.t[0], b: x.t[1], kal: x.kal };
+  const bas = x.sure ? t('{set} set, {a}-{b} sn', v) : t('{set} set, {a}-{b} tekrar', v);
   if (x.sure) return bas;
-  if (seviye === 1) return bas + `. Bittiğinde ${x.kal} tekrar daha yapabilecek gibi ol.`;
-  if (seviye === 2) return bas + `, sonda ${x.kal} tekrar sakla (RIR ${x.kal})`;
-  return bas + `, RIR ${x.kal}`;
+  if (seviye === 1) return t('{bas}. Bittiğinde {kal} tekrar daha yapabilecek gibi ol.', { bas, kal: x.kal });
+  if (seviye === 2) return t('{bas}, sonda {kal} tekrar sakla (RIR {kal})', { bas, kal: x.kal });
+  return t('{bas}, RIR {kal}', { bas, kal: x.kal });
 }

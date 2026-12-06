@@ -1,6 +1,7 @@
 /* The backup: the whole log as one file, saved where the person likes (on a phone: the share sheet, so Drive or a chat),
    and read back on a new phone or a cleared browser. There is no account, so this is how the log moves. */
-import { $, D, sakla, tabaka } from './ortak.js';
+import { $, D, kac, sakla, tabaka } from './ortak.js';
+import { t, sayi, tarih } from './dil.js';
 
 const SAKLA = 'kd-site';
 const GUN = 86400000;
@@ -16,7 +17,7 @@ export async function yedekIndir() {
   let oldu = false;
   if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [dosya] })) {
     try {
-      await navigator.share({ files: [dosya], title: 'Kas Defteri yedeği' });
+      await navigator.share({ files: [dosya], title: t('Kas Defteri yedeği') });
       oldu = true;
     } catch (e) {
       if (e?.name === 'AbortError') return false;
@@ -57,13 +58,29 @@ export function yedekSec() {
     const f = g.files?.[0];
     if (!f) return;
     const v = yedekCoz(await f.text());
-    if (!v) return tabaka('Bu dosya açılamadı', '<p>Kas Defteri yedeği değil ya da bozuk. "kas-defteri-yedek" ile başlayan dosyayı seç.</p><button class="dug tam" data-v>Tamam</button>', (d, kapat) => ($('[data-v]', d).onclick = kapat));
+    if (!v) return tabaka(t('Bu dosya açılamadı'), `<p>${t('Kas Defteri yedeği değil ya da bozuk. "kas-defteri-yedek" ile başlayan dosyayı seç.')}</p><button class="dug tam" data-v>${t('Tamam')}</button>`, (d, kapat) => ($('[data-v]', d).onclick = kapat));
     const son = v.gecmis.reduce((a, o) => Math.max(a, o.t || 0), 0);
+    /* the summary is built from parts that depend on what the file holds: whole sentences per case, no glued pieces */
+    const kg = v.kilo?.length || 0;
+    const n = sayi(v.gecmis.length);
+    const gun = son ? tarih(new Date(son)) : '';
+    const dolu = [v.prog ? 1 : 0, kg ? 1 : 0, son ? 1 : 0].join('');
+    const prog = kac(v.prog?.ad || t('bir program'));
+    const ozet = {
+      '000': t('Bu yedekte <b>{n} antrenman</b> var.', { n }),
+      '001': t('Bu yedekte <b>{n} antrenman</b> var, sonuncusu {gun}.', { n, gun }),
+      '010': t('Bu yedekte <b>{n} antrenman</b> ve {k} kilo kaydı var.', { n, k: sayi(kg) }),
+      '011': t('Bu yedekte <b>{n} antrenman</b> ve {k} kilo kaydı var, sonuncusu {gun}.', { n, k: sayi(kg), gun }),
+      '100': t('Bu yedekte <b>{n} antrenman</b>, <b>{p}</b> var.', { n, p: prog }),
+      '101': t('Bu yedekte <b>{n} antrenman</b>, <b>{p}</b> var, sonuncusu {gun}.', { n, p: prog, gun }),
+      '110': t('Bu yedekte <b>{n} antrenman</b>, <b>{p}</b> ve {k} kilo kaydı var.', { n, p: prog, k: sayi(kg) }),
+      '111': t('Bu yedekte <b>{n} antrenman</b>, <b>{p}</b> ve {k} kilo kaydı var, sonuncusu {gun}.', { n, p: prog, k: sayi(kg), gun }),
+    }[dolu];
     tabaka(
-      'Yedek geri yüklensin mi?',
-      `<p>Bu yedekte <b>${v.gecmis.length} antrenman</b>${v.prog ? `, <b>${v.prog.ad || 'bir program'}</b>` : ''}${v.kilo?.length ? ` ve ${v.kilo.length} kilo kaydı` : ''} var${son ? `, sonuncusu ${new Date(son).toLocaleDateString('tr-TR')}` : ''}.</p>
-      <p>Bu cihazdaki kayıtların yerine geçer${D.gecmis.length ? ` (şu an burada ${D.gecmis.length} antrenman var)` : ''}.</p>
-      <button class="dug tam" data-e>Geri yükle</button><button class="dug ikn tam" data-v>Vazgeç</button>`,
+      t('Yedek geri yüklensin mi?'),
+      `<p>${ozet}</p>
+      <p>${t('Bu cihazdaki kayıtların yerine geçer.')}${D.gecmis.length ? ' ' + t('Şu an burada {n} antrenman var.', { n: sayi(D.gecmis.length) }) : ''}</p>
+      <button class="dug tam" data-e>${t('Geri yükle')}</button><button class="dug ikn tam" data-v>${t('Vazgeç')}</button>`,
       (d, kapat) => {
         $('[data-v]', d).onclick = kapat;
         $('[data-e]', d).onclick = () => {
@@ -80,15 +97,15 @@ export function yedekSec() {
 }
 
 /* the backup's buttons, for the profile and the privacy page */
-export const yedekHtml = () => `<div class="kumanda yedek"><button class="dug ikn" data-yedek-al>Yedeğini indir</button><button class="dug ikn" data-yedek-yukle>Yedekten geri yükle</button></div>
-  <p class="kck sol" data-yedek-not>${D.yedekT ? `Son yedek: ${new Date(D.yedekT).toLocaleDateString('tr-TR')}.` : 'Henüz yedek almadın.'} Telefon değiştirince ya da tarayıcı verisi silinince kayıtların bu dosyayla geri gelir.</p>`;
+export const yedekHtml = () => `<div class="kumanda yedek"><button class="dug ikn" data-yedek-al>${t('Yedeğini indir')}</button><button class="dug ikn" data-yedek-yukle>${t('Yedekten geri yükle')}</button></div>
+  <p class="kck sol" data-yedek-not>${D.yedekT ? t('Son yedek: {gun}.', { gun: tarih(new Date(D.yedekT)) }) : t('Henüz yedek almadın.')} ${t('Telefon değiştirince ya da tarayıcı verisi silinince kayıtların bu dosyayla geri gelir.')}</p>`;
 export function yedekKur(k) {
   const al = $('[data-yedek-al]', k);
   if (al)
     al.onclick = async () => {
       if (await yedekIndir()) {
         const n = $('[data-yedek-not]', k);
-        if (n) n.textContent = `Son yedek: ${new Date(D.yedekT).toLocaleDateString('tr-TR')}. Dosyayı Drive'a ya da kendine mesaj olarak saklayabilirsin.`;
+        if (n) n.textContent = t("Son yedek: {gun}. Dosyayı Drive'a ya da kendine mesaj olarak saklayabilirsin.", { gun: tarih(new Date(D.yedekT)) });
         $('#yedek-hatir')?.remove();
       }
     };

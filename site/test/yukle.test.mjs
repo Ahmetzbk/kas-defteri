@@ -192,7 +192,7 @@ Sinav 3 set maksimum
 Pull up 3 set F
 Plank 3 x 30-45 sn
 Leg curl 3x12 @RIR2`,
-  "Gün 1: squat~5x5/80kg, lateral~3x12-15/d60, sinav~3x8-12, pulldown~3x8-12, plank~3x30-45s, leg_curl~3x12/r2",
+  "Gün 1: squat~5x5/80kg, lateral~3x12-15/d60, sinav~3x8-12, pulldown~3x8-12/r0, plank~3x30-45s, leg_curl~3x12/r2",
   (r) =>
     (/Tükenene/.test(r.gunler[0].har[2].not) &&
       /Tükenene/.test(r.gunler[0].har[3].not)) ||

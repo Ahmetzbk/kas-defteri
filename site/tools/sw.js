@@ -27,7 +27,7 @@ self.addEventListener('activate', (e) => {
 self.addEventListener('fetch', (e) => {
   const r = e.request;
   const u = new URL(r.url);
-  if (r.method !== 'GET' || u.origin !== location.origin || CANLI.includes(u.pathname)) return;
+  if (r.method !== 'GET' || u.origin !== location.origin || CANLI.includes(u.pathname) || u.pathname.startsWith('/api/')) return; // the account's calls are never kept
   /* the page: the network first, so a new build shows at once; the kept copy when there is no connection */
   if (r.mode === 'navigate') {
     e.respondWith(

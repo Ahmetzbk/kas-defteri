@@ -2,6 +2,8 @@
    The figure is taken from the stage as it stands, with the day's muscles lit. */
 import { HAREKETLER as H, KAS } from './veri.js';
 import { sayi } from './gelisim.js';
+import { gunAd } from './program.js';
+import { t, tarih, sayi as sayiYaz } from './dil.js';
 
 const G = 1080;
 const Y = 1920;
@@ -66,14 +68,14 @@ export async function kartCiz(o, k, foto) {
   c.fillText('Kas Defteri', 72, 120);
   c.font = '500 36px Archivo, system-ui, sans-serif';
   c.globalAlpha = 0.85;
-  const tarih = new Date(o.t).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', weekday: 'long' });
+  const tarihYazi = tarih(new Date(o.t), { day: 'numeric', month: 'long', weekday: 'long' });
   c.textAlign = 'right';
-  c.fillText(tarih, G - 72, 120);
+  c.fillText(tarihYazi, G - 72, 120);
   c.textAlign = 'left';
   c.globalAlpha = 1;
   c.font = '500 44px Archivo, system-ui, sans-serif';
-  c.fillText('Antrenman tamam', 72, 236);
-  sigdir(c, o.ad || 'Bugün', 72, 340, G - 144, 104);
+  c.fillText(t('Antrenman tamam'), 72, 236);
+  sigdir(c, gunAd(o.ad || 'Bugün'), 72, 340, G - 144, 104);
   if ('fontStretch' in c) c.fontStretch = 'normal';
   /* the figure, fitted into the middle */
   if (foto) {
@@ -89,9 +91,9 @@ export async function kartCiz(o, k, foto) {
   const dk = Math.max(1, Math.round((o.sn || 60) / 60));
   const ton = o.har.reduce((a, x) => a + x.set.reduce((b, y) => b + sayi(y.kg) * sayi(y.t), 0), 0);
   const kutular = [
-    [String(dk), 'dakika'],
-    [String(sets), 'set'],
-    ...(ton ? [[Math.round(ton).toLocaleString('tr'), 'kg yük']] : [[String(o.har.length), 'hareket']]),
+    [String(dk), t('dakika')],
+    [String(sets), t('set')],
+    ...(ton ? [[sayiYaz(Math.round(ton)), t('kg yük')]] : [[String(o.har.length), t('hareket')]]),
   ];
   const kw = (G - 144 - 2 * 24) / 3;
   kutular.forEach(([s, a], i) => {
@@ -114,12 +116,12 @@ export async function kartCiz(o, k, foto) {
   if (rek.length) {
     c.fillStyle = '#ffc22e';
     c.font = '800 38px Archivo, system-ui, sans-serif';
-    c.fillText(rek.length > 1 ? 'Yeni rekorlar' : 'Yeni rekor', 72, y);
+    c.fillText(rek.length > 1 ? t('Yeni rekorlar') : t('Yeni rekor'), 72, y);
     c.fillStyle = '#fff';
     for (const r of rek) {
       y += 62;
       c.font = '600 40px Archivo, system-ui, sans-serif';
-      c.fillText(H[r.h].ad, 72, y);
+      c.fillText(t(H[r.h].ad), 72, y);
       c.textAlign = 'right';
       c.fillText(`${r.kg ? r.kg + ' kg × ' : ''}${r.t}`, G - 72, y);
       c.textAlign = 'left';
@@ -129,11 +131,11 @@ export async function kartCiz(o, k, foto) {
       .filter(([i]) => KAS[i])
       .sort((a, b) => b[1] - a[1])
       .slice(0, 4)
-      .map(([i]) => KAS[i]);
+      .map(([i]) => t(KAS[i]));
     if (l.length) {
       c.font = '800 38px Archivo, system-ui, sans-serif';
       c.fillStyle = '#ffc22e';
-      c.fillText('Bugün çalışan kaslar', 72, y);
+      c.fillText(t('Bugün çalışan kaslar'), 72, y);
       c.fillStyle = '#fff';
       c.font = '600 42px Archivo, system-ui, sans-serif';
       y += 66;

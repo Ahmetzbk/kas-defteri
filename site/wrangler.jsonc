@@ -1,5 +1,5 @@
 // Kas Defteri as a static site on Cloudflare Workers. Build first: python tools/yayin.py (writes dist/).
-// The Worker runs only for /olay, /gorus (POST) and /rapor (GET, secret key); everything else is a static file.
+// The Worker runs only for /olay, /gorus (POST), /rapor (GET, secret key) and /api/* (accounts); everything else is a static file.
 {
   "name": "kas-defteri",
   "main": "worker/kas.js",
@@ -7,8 +7,8 @@
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",
-    "run_worker_first": ["/olay", "/gorus", "/rapor"]
+    "run_worker_first": ["/olay", "/gorus", "/rapor", "/api/*"]
   },
-  // the counters and feedback
+  // the counters, the feedback and the accounts (tables: worker/sema.sql)
   "d1_databases": [{ "binding": "DB", "database_name": "kas-defteri", "database_id": "aa986bd6-08a7-4360-883b-07be7f4d2a9c" }]
 }

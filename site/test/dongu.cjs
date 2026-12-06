@@ -89,7 +89,7 @@ Gün 4 - OFF (30 dk yürüyüş)`;
   if (!/Push/.test(await p.$eval('.ustune', (x) => x.textContent))) de('the next day is not named');
   if (cik) await p.screenshot({ path: path.join(cik, 'dongu-off.png') });
   /* training anyway: push */
-  await p.click('a[href="#antrenman"]');
+  await p.click('main a[href="#antrenman"]');
   await bek(1500);
   const h1 = await p.$eval('#govde h1', (x) => x.textContent).catch(() => '');
   const ilk = await p.evaluate(() => JSON.parse(localStorage.getItem('kd-site')).oturum?.ad);

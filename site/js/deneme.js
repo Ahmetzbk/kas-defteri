@@ -21320,7 +21320,7 @@ async function yukle(url) {
   g.setAttribute("skinWeight", new BufferAttribute(al(Uint8Array, j.nv * 4), 4, true));
   g.setAttribute("uv", new BufferAttribute(al(Uint16Array, j.nv * 2), 2, true));
   g.userData.kas = j.kas ? al(Uint8Array, j.nv * 4) : null;
-  g.setAttribute("isik", new BufferAttribute(new Float32Array(j.nv), 1));
+  g.setAttribute("isik", new BufferAttribute(new Float32Array(j.nv * 2), 2));
   const yol = url.replace(/\.\w+$/, "");
   const [ten, kab] = await Promise.all(["-ten.webp", "-kabart.webp"].map((x) => new TextureLoader().loadAsync(yol + x)));
   ten.colorSpace = SRGBColorSpace;
@@ -21357,8 +21357,18 @@ var Maskot = class {
       const mt = new MeshStandardMaterial({ vertexColors: true, ...MALZ[m], ...m === "ten" && doku });
       mt.onBeforeCompile = (sh) => {
         sh.uniforms.guc = this.guc;
-        sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nattribute float isik;\nvarying float vIsik;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvIsik = isik;");
-        sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform float guc;\nvarying float vIsik;").replace("#include <color_fragment>", "#include <color_fragment>\nfloat yak = clamp(vIsik, 0.0, 1.0) * guc;\ndiffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.80, 0.055, 0.035), yak * 0.88);").replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\ntotalEmissiveRadiance += vec3(0.42, 0.02, 0.01) * yak * yak;");
+        sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nattribute vec2 isik;\nvarying vec2 vIsik;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvIsik = isik;");
+        sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform float guc;\nvarying vec2 vIsik;").replace(
+          "#include <color_fragment>",
+          `#include <color_fragment>
+float ana = smoothstep(0.1, 0.34, vIsik.x) * guc;
+float yar = smoothstep(0.1, 0.34, vIsik.y) * guc * (1.0 - ana);
+float cizgi = (1.0 - smoothstep(0.0, 0.075, abs(max(vIsik.x, vIsik.y) - 0.19))) * step(0.02, guc);
+diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.80, 0.045, 0.03), ana * 0.9);
+diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0, 0.46, 0.05), yar * 0.8);
+diffuseColor.rgb *= 1.0 - 0.45 * cizgi;
+float yak = ana;`
+        ).replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\ntotalEmissiveRadiance += vec3(0.46, 0.02, 0.01) * yak * yak + vec3(0.3, 0.1, 0.0) * yar * yar * 0.6;");
       };
       mats.push(mt);
     });
@@ -21416,12 +21426,56 @@ var Maskot = class {
       this.isik.push(isik, isik2);
     }
   }
-  /* the share of each muscle id, 0 … 1: the skin over them is lit */
-  kasYak(pay) {
+  /* the share of each muscle id, 0 … 1: the skin over them is lit. With `ayir` a move's shares are read as roles:
+     1 a main muscle (red), less a helper (orange; 0.25 support is fainter). Without it every share is one red heat. */
+  kasYak(pay, ayir = false) {
     const k = this.mesh.geometry.userData.kas;
     const a = this.mesh.geometry.attributes.isik;
-    if (k) for (let i = 0, n = 0; n < a.count; n++, i += 4) a.array[n] = ((pay[k[i]] || 0) * k[i + 1] + (pay[k[i + 2]] || 0) * k[i + 3]) / 255;
+    if (k)
+      for (let i = 0, n = 0; n < a.count; n++, i += 4) {
+        let x = 0;
+        let y = 0;
+        for (const j of [i, i + 2]) {
+          const p = pay[k[j]] || 0;
+          const w = k[j + 1] / 255;
+          if (!ayir || p >= 1) x += p * w;
+          else y += Math.min(1, p * 2) * w;
+        }
+        a.array[n * 2] = x;
+        a.array[n * 2 + 1] = y;
+      }
     a.needsUpdate = true;
+    this.capaKur();
+  }
+  /* for each muscle, a few skin points to hang its name on (both sides, the best covered ones) */
+  capaKur() {
+    if (this.capa) return;
+    const k = this.mesh.geometry.userData.kas;
+    const p = this.mesh.geometry.attributes.position;
+    this.capa = {};
+    if (!k) return;
+    const en = {};
+    for (let i = 0, n = 0; n < p.count; n++, i += 4)
+      for (const j of [i, i + 2]) {
+        if (k[j + 1] < 200) continue;
+        const s = p.getX(n) >= 0 ? 0 : 1;
+        const l = (en[k[j]] ||= [[], []])[s];
+        l.push([n, k[j + 1]]);
+      }
+    for (const id in en)
+      this.capa[id] = en[id].filter((l) => l.length).map((l) => {
+        const ust = Math.max(...l.map((x) => x[1])) - 12;
+        l = l.filter((x) => x[1] >= ust).map((x) => x[0]);
+        const o = [0, 0, 0];
+        for (const n of l) for (let c = 0; c < 3; c++) o[c] += p.getComponent(n, c) / l.length;
+        let b = l[0];
+        let bd = Infinity;
+        for (const n of l) {
+          const d = (p.getX(n) - o[0]) ** 2 + (p.getY(n) - o[1]) ** 2 + (p.getZ(n) - o[2]) ** 2;
+          if (d < bd) [b, bd] = [n, d];
+        }
+        return b;
+      });
   }
   /* 0 open … 1 shut */
   kirp(v) {
@@ -21496,8 +21550,8 @@ var Maskot = class {
   }
   /* two-bone reach: a → b → c, so that c comes to `hedef` with the joint toward `kutup`; k0 = the joint's side at rest */
   uzan(a, b, c, hedef, kutup, k0) {
-    const [A2, B, C] = [a, b, c].map((x2) => this.h(x2));
-    const u1 = B.clone().sub(A2);
+    const [A6, B, C] = [a, b, c].map((x2) => this.h(x2));
+    const u1 = B.clone().sub(A6);
     const u2 = C.clone().sub(B);
     const P = this.dp(a);
     const v = hedef.clone().sub(P);
@@ -21529,9 +21583,9 @@ var Maskot = class {
     const g = new Vector3();
     for (const i of [2, 3, 4, 5]) g.add(b("finger" + i + "-1"));
     g.multiplyScalar(0.25).sub(w).addScaledVector(avuc, 0.31).addScaledVector(f, -0.2);
-    const A2 = b("upperarm01"), B = b("lowerarm01");
-    const ac = w.clone().sub(A2).normalize();
-    const e = B.clone().sub(A2);
+    const A6 = b("upperarm01"), B = b("lowerarm01");
+    const ac = w.clone().sub(A6).normalize();
+    const e = B.clone().sub(A6);
     e.addScaledVector(ac, -e.dot(ac)).normalize();
     return this.eller[t] = { u, f, avuc, g, e, uz: w.clone().sub(b("lowerarm01")).normalize() };
   }
@@ -21645,8 +21699,8 @@ function rdlGovde(m, on, d) {
 }
 function bacakOnu(m, y, S, pay) {
   const diz = m.dp("lowerleg01.L");
-  const kalca3 = m.dp("upperleg01.L");
-  const bz = y > diz.y ? kar(diz.z, kalca3.z, (y - diz.y) / (kalca3.y - diz.y)) + pay : kar(0, diz.z, (y - ayakY(m)) / (diz.y - ayakY(m))) + pay - 0.1;
+  const kalca6 = m.dp("upperleg01.L");
+  const bz = y > diz.y ? kar(diz.z, kalca6.z, (y - diz.y) / (kalca6.y - diz.y)) + pay : kar(0, diz.z, (y - ayakY(m)) / (diz.y - ayakY(m))) + pay - 0.1;
   return Math.max(bz, S.z - 0.2);
 }
 
@@ -21816,7 +21870,7 @@ var A = {
     poz(m, d, t, e) {
       const z0 = ZEM(m);
       const bl = bacakBoy(m) * 0.998;
-      const A2 = V(0, z0 + 1.25, -8.2);
+      const A6 = V(0, z0 + 1.25, -8.2);
       const nef = Math.sin(t * 1.5) * 0.5 + 0.5;
       m.don("spine02", -1 * d - nef * 0.5);
       m.don("spine03", -1 * d);
@@ -21824,12 +21878,12 @@ var A = {
       kurek(m, kar(-1, 3, d), kar(8, 12, d));
       let aci = 0.15;
       for (let i = 0; i < 4; i++) {
-        yonlen(m, V(0, Math.sin(aci), Math.cos(aci)), V(0, -Math.cos(aci), Math.sin(aci)), A2.clone().add(V(0, Math.sin(aci), Math.cos(aci)).multiplyScalar(bl)));
+        yonlen(m, V(0, Math.sin(aci), Math.cos(aci)), V(0, -Math.cos(aci), Math.sin(aci)), A6.clone().add(V(0, Math.sin(aci), Math.cos(aci)).multiplyScalar(bl)));
         const S2 = m.dp("upperarm01.L");
         aci = Math.max(0.02, Math.min(0.4, aci + (hedefY - S2.y) / 13));
       }
       for (const [q, s] of IKI) {
-        m.bacak(q, V(0.75 * s, A2.y, A2.z), V(0.1 * s, -1, 0.1), 0);
+        m.bacak(q, V(0.75 * s, A6.y, A6.z), V(0.1 * s, -1, 0.1), 0);
         m.dunyaKoy("foot" + q, new Quaternion().setFromAxisAngle(V(1, 0, 0), 62 * D));
         m.don("toe1-1" + q, -48);
       }
@@ -22253,12 +22307,12 @@ function bacakAsil(m, fi, psi, xa = 0) {
   for (const [q, s] of IKI) {
     const H = m.dp("upperleg01" + q);
     const K = H.clone().add(V(0, -Math.cos(fi * D), Math.sin(fi * D)).multiplyScalar(l1));
-    const A2 = K.clone().add(V(0, -Math.cos(psi * D), Math.sin(psi * D)).multiplyScalar(l2 * 0.999));
-    A2.x = xa * s + (1 - Math.abs(xa) / 2 * 0) * 0 + A2.x * (xa ? 0 : 1);
-    if (!xa) A2.x = H.x;
-    const mid = H.clone().add(A2).multiplyScalar(0.5);
+    const A6 = K.clone().add(V(0, -Math.cos(psi * D), Math.sin(psi * D)).multiplyScalar(l2 * 0.999));
+    A6.x = xa * s + (1 - Math.abs(xa) / 2 * 0) * 0 + A6.x * (xa ? 0 : 1);
+    if (!xa) A6.x = H.x;
+    const mid = H.clone().add(A6).multiplyScalar(0.5);
     const kut = K.clone().sub(mid).add(V(0, 0, 0.05));
-    m.bacak(q, A2, kut, 6 * s * D);
+    m.bacak(q, A6, kut, 6 * s * D);
     m.dunyaKoy("foot" + q, new Quaternion().setFromAxisAngle(V(1, 0, 0), 40 * D));
   }
 }
@@ -22414,17 +22468,17 @@ var hareket_a2_default = {
       const gen = m.kiz ? 1.6 : 1.9;
       const yaw = 8 * D;
       let sy = 0;
-      const A2 = [];
+      const A6 = [];
       for (const [q, s] of IKI) {
         const v = m.h("foot" + q).clone().sub(m.h("toe1-1" + q));
         const Q = new Quaternion().setFromAxisAngle(V(0, 1, 0), yaw * s).multiply(new Quaternion().setFromAxisAngle(V(1, 0, 0), th));
         const B = V(gen * s, e.top + (m.h("toe1-1" + q).y - z0), m.h("toe1-1" + q).z);
-        A2.push([q, s, B.clone().add(v.applyQuaternion(Q)), Q]);
+        A6.push([q, s, B.clone().add(v.applyQuaternion(Q)), Q]);
       }
-      sy = A2[0][2].y - ayakY(m);
-      govde(m, 1, 0.3 - sy, A2[0][2].z - m.h("foot.L").z);
+      sy = A6[0][2].y - ayakY(m);
+      govde(m, 1, 0.3 - sy, A6[0][2].z - m.h("foot.L").z);
       m.don("spine02", -1);
-      for (const [q, s, a, Q] of A2) {
+      for (const [q, s, a, Q] of A6) {
         m.bacak(q, a, V(0.1 * s, 0, 1), 0);
         m.dunyaKoy("foot" + q, Q);
         m.don("toe1-1" + q, -th / D);
@@ -22756,20 +22810,20 @@ var hareket_a2_default = {
       const H = V(0, z0 + 8.6, 0);
       const u = V(0, c, c);
       const bel = V(0, -c, c);
-      const A2 = H.clone().addScaledVector(u, -(l1 + l2) * 0.995);
+      const A6 = H.clone().addScaledVector(u, -(l1 + l2) * 0.995);
       const pad = kutu(5.4, 0.8, 4.2, M.minder, 0, 0, 0);
       pad.position.copy(H).addScaledVector(bel, 2).addScaledVector(u, -1.5);
       pad.rotation.x = -Math.PI / 4;
       g.add(pad);
       const plate = kutu(5.4, 0.5, 4.2, M.govde, 0, 0, 0);
-      plate.position.copy(A2).addScaledVector(bel, 0).addScaledVector(u, -0.95).add(V(0, -0, 0));
+      plate.position.copy(A6).addScaledVector(bel, 0).addScaledVector(u, -0.95).add(V(0, -0, 0));
       plate.rotation.x = Math.PI / 4;
       g.add(plate);
       const rol = sil(0.5, 4.6, M.minder, 0, 0, 0);
-      rol.position.copy(A2).add(V(0, 0.95 * c + 0.25, -0.95 * c - 0.2));
+      rol.position.copy(A6).add(V(0, 0.95 * c + 0.25, -0.95 * c - 0.2));
       g.add(rol);
       for (const s of [1, -1]) {
-        const r0 = A2.clone().addScaledVector(bel, 2.7).addScaledVector(u, -0.4).setX(3.2 * s);
+        const r0 = A6.clone().addScaledVector(bel, 2.7).addScaledVector(u, -0.4).setX(3.2 * s);
         const r1 = H.clone().addScaledVector(bel, 2.7).addScaledVector(u, 1.2).setX(3.2 * s);
         g.add(cubuk(r0, r1, 0.5, M.govde));
         const f = r1.clone().addScaledVector(u, -1.8);
@@ -22777,9 +22831,9 @@ var hareket_a2_default = {
         const q0 = r0.clone().addScaledVector(u, 0.3);
         g.add(cubuk(q0.clone().setY(r0.y + 0.2), rol.position.clone().setX(2.35 * s), 0.35, M.govde));
         g.add(cubuk(r0.clone().add(V(0, 0, 0.2)), plate.position.clone().setX(2.6 * s), 0.4, M.govde));
-        g.add(kutu(0.5, 0.35, 4.4, M.govde, 3.2 * s, z0 + 0.18, A2.z + 1));
+        g.add(kutu(0.5, 0.35, 4.4, M.govde, 3.2 * s, z0 + 0.18, A6.z + 1));
       }
-      return { g, H, A: A2, l: l1 + l2 };
+      return { g, H, A: A6, l: l1 + l2 };
     },
     poz(m, d, t, e) {
       const c = Math.SQRT1_2;
@@ -22991,16 +23045,16 @@ var leg_press = {
       sl.add(plaka(2.25, 0.62, M.mavi, 4.7 * s).translateY(-1.4).translateZ(3.3), plaka(1.75, 0.42, M.lastik, 5.35 * s).translateY(-1.4).translateZ(3.3));
     }
     g.add(sl);
-    const sirt2 = dolgu(6.2, 10.4, 0.8);
-    const koltuk = dolgu(5.6, 0.7, 4.8);
-    g.add(sirt2, koltuk);
+    const sirt4 = dolgu(6.2, 10.4, 0.8);
+    const koltuk2 = dolgu(5.6, 0.7, 4.8);
+    g.add(sirt4, koltuk2);
     const dir = [];
     for (let i = 0; i < 7; i++) {
       const b = boru(i < 2 ? 0.17 : 0.28, i < 2 ? M.celik : M.govde);
       g.add(b);
       dir.push(b);
     }
-    return { g, sl, sirt: sirt2, koltuk, dir, hy, bx, s0, s1, z0, k: null };
+    return { g, sl, sirt: sirt4, koltuk: koltuk2, dir, hy, bx, s0, s1, z0, k: null };
   },
   poz(m, d, t, e) {
     const on = -40;
@@ -23053,26 +23107,26 @@ function legMach(curl) {
       const hy = z0 + 5.9;
       const [l1, l2] = uz(m);
       g.add(kutu(0.8, 0.4, 17, M.govde, 0, z0 + 0.2, 0.5), kutu(6.4, 0.4, 0.8, M.govde, 0, z0 + 0.2, 7.6), kutu(5.4, 0.4, 0.8, M.govde, 0, z0 + 0.2, -3.6));
-      const sirt2 = dolgu(6.2, 10.4, 0.8);
-      const koltuk = dolgu(5.6, 0.7, 4.8);
-      g.add(sirt2, koltuk);
+      const sirt4 = dolgu(6.2, 10.4, 0.8);
+      const koltuk2 = dolgu(5.6, 0.7, 4.8);
+      g.add(sirt4, koltuk2);
       const st = [];
       for (let i = 0; i < 11; i++) {
         const b = boru(i < 2 ? 0.17 : 0.3, i < 2 ? M.celik : M.govde);
         g.add(b);
         st.push(b);
       }
-      const kol2 = [0, 1].map(() => boru(0.28, M.govde));
+      const kol4 = [0, 1].map(() => boru(0.28, M.govde));
       const pad = [0, 1].map(() => sil(0.52, 2.2, M.minder, 0, 0, 0, "x"));
       const kuyr = [0, 1].map(() => boru(0.24, M.govde));
       const bar = boru(0.2, M.celik);
-      g.add(...kol2, ...pad, ...kuyr, bar);
+      g.add(...kol4, ...pad, ...kuyr, bar);
       const post = [0, 1].map(() => boru(0.38, M.koyu));
       g.add(...post);
       const tut = dolgu(5.2, 0.9, 2);
       if (curl) g.add(tut);
       const k = kule(g, z0, 7.6, curl ? -3.4 : -3.6, { alt: curl, h: 12.5 });
-      return { g, sirt: sirt2, koltuk, st, kol: kol2, pad, kuyr, bar, post, tut, hy, z0, l1, l2, k };
+      return { g, sirt: sirt4, koltuk: koltuk2, st, kol: kol4, pad, kuyr, bar, post, tut, hy, z0, l1, l2, k };
     },
     poz(m, d, t, e) {
       const hy = e.hy;
@@ -23105,8 +23159,8 @@ function legMach(curl) {
       const K = ks[0];
       const P = V(3.05, K.y, K.z);
       const Pm = V(-3.05, K.y, K.z);
-      const A2 = m.dp("foot.L");
-      const sd = A2.clone().sub(K).normalize();
+      const A6 = m.dp("foot.L");
+      const sd = A6.clone().sub(K).normalize();
       const nr = V(0, sd.z, -sd.y).multiplyScalar(curl ? -1 : 1);
       const R = K.clone().addScaledVector(sd, e.l2 * (curl ? 0.8 : 0.78)).addScaledVector(nr, 1.02);
       R.x = 0;
@@ -23197,14 +23251,14 @@ var calf_m = {
     for (const [q, sg] of IKI) {
       const B = V(Ax * sg, e.Yp + 0.12 + (m.kiz ? 0.5 : 0.56), zb);
       const r = toe.clone().applyAxisAngle(AX, th);
-      const A2 = B.clone().sub(r);
+      const A6 = B.clone().sub(r);
       if (!hy) {
-        const hz = A2.z - 0.25;
-        hy = A2.y + Math.sqrt(Lm * Lm - (Ax - 1.1) ** 2 - (hz - A2.z) ** 2);
+        const hz = A6.z - 0.25;
+        hy = A6.y + Math.sqrt(Lm * Lm - (Ax - 1.1) ** 2 - (hz - A6.z) ** 2);
         kalca2(m, 0, hy, hz);
         m.don("spine03", -1);
       }
-      m.bacak(q, A2, V(0, 0.2, 1), 6 * sg * D);
+      m.bacak(q, A6, V(0, 0.2, 1), 6 * sg * D);
       m.dunyaKoy("foot" + q, new Quaternion().setFromAxisAngle(V(0, 1, 0), 6 * sg * D).premultiply(new Quaternion().setFromAxisAngle(AX, th)));
       m.don("toe1-1" + q, -th / D * 0.9);
     }
@@ -23266,9 +23320,9 @@ function seatMach(cfg) {
       const z0 = m.j.zemin;
       const hy = z0 + 5.9;
       g.add(kutu(0.8, 0.4, 14, M.govde, 0, z0 + 0.2, 1), kutu(6.4, 0.4, 0.8, M.govde, 0, z0 + 0.2, 7.6), kutu(5.4, 0.4, 0.8, M.govde, 0, z0 + 0.2, -3.6));
-      const sirt2 = dolgu(6.2, 10.4, 0.8);
-      const koltuk = dolgu(5.6, 0.7, 4.4);
-      g.add(sirt2, koltuk);
+      const sirt4 = dolgu(6.2, 10.4, 0.8);
+      const koltuk2 = dolgu(5.6, 0.7, 4.4);
+      g.add(sirt4, koltuk2);
       const st = [];
       for (let i = 0; i < 6; i++) {
         const b = boru(0.3, M.govde);
@@ -23280,7 +23334,7 @@ function seatMach(cfg) {
       const hal = tel();
       g.add(hal);
       const k = kule(g, z0, 7.8, -3.6, { alt, h: 12.5 });
-      return { g, sirt: sirt2, koltuk, st, lv, k, hy, z0 };
+      return { g, sirt: sirt4, koltuk: koltuk2, st, lv, k, hy, z0 };
     },
     poz(m, d, t, e) {
       const hy = e.hy;
@@ -23402,9 +23456,9 @@ var pec_deck = {
     const z0 = m.j.zemin;
     const hy = z0 + 5.9;
     g.add(kutu(0.8, 0.4, 14, M.govde, 0, z0 + 0.2, 1), kutu(5.4, 0.4, 0.8, M.govde, 0, z0 + 0.2, -3.6));
-    const sirt2 = dolgu(6.2, 10.4, 0.8);
-    const koltuk = dolgu(5.6, 0.7, 4.4);
-    g.add(sirt2, koltuk);
+    const sirt4 = dolgu(6.2, 10.4, 0.8);
+    const koltuk2 = dolgu(5.6, 0.7, 4.4);
+    g.add(sirt4, koltuk2);
     const st = [0, 1, 2, 3].map(() => boru(0.3, M.govde));
     g.add(...st);
     const lv = IKI.map(() => ({ rod: boru(0.26, M.govde), grip: boru(0.17, M.celik), drop: boru(0.2, M.govde), cap: sil(0.55, 0.8, M.koyu, 0, 0, 0, "y"), col: boru(0.4, M.koyu), fw: boru(0.26, M.govde) }));
@@ -23413,7 +23467,7 @@ var pec_deck = {
     const hal = tel();
     g.add(top, hal);
     const k = kule(g, z0, 7.8, -3.6, { h: 16.2 });
-    return { g, sirt: sirt2, koltuk, st, lv, top, hal, k, hy, z0 };
+    return { g, sirt: sirt4, koltuk: koltuk2, st, lv, top, hal, k, hy, z0 };
   },
   poz(m, d, t, e) {
     const hy = e.hy;
@@ -23438,17 +23492,17 @@ var pec_deck = {
     const th = kar(-16, 100, d) * D;
     const R = 4.3;
     IKI.forEach(([q, sg], i) => {
-      const A2 = V(S0.x * sg, yb, S0.z);
+      const A6 = V(S0.x * sg, yb, S0.z);
       const dir = V(sg * Math.cos(th), 0, Math.sin(th));
       const G = V(S0.x * sg, S0.y - 0.1, S0.z).addScaledVector(dir, R);
       m.tut(q, G, V(0, -1, 0), dir, V(0, -1, 0.3));
       const l = e.lv[i];
-      l.cap.position.copy(A2);
-      bagla(l.rod, A2, V(G.x, yb, G.z));
+      l.cap.position.copy(A6);
+      bagla(l.rod, A6, V(G.x, yb, G.z));
       bagla(l.grip, V(G.x, G.y - 0.8, G.z), V(G.x, yb, G.z));
       l.drop.visible = false;
-      bagla(l.col, V(A2.x * 1, e.z0 + 0.1, -3.4), V(A2.x, yb, -3.4));
-      bagla(l.fw, V(A2.x, yb, -3.4), A2);
+      bagla(l.col, V(A6.x * 1, e.z0 + 0.1, -3.4), V(A6.x, yb, -3.4));
+      bagla(l.fw, V(A6.x, yb, -3.4), A6);
     });
     bagla(e.top, V(S0.x, yb, -3.4), V(-S0.x, yb, -3.4));
     const mid = V(S0.x, yb, S0.z).addScaledVector(V(Math.cos(th), 0, Math.sin(th)), R * 0.5);
@@ -23469,9 +23523,9 @@ var abductor = {
     const z0 = m.j.zemin;
     const hy = z0 + 5.5;
     g.add(kutu(0.8, 0.4, 13, M.govde, 0, z0 + 0.2, 1.4), kutu(7.4, 0.4, 0.8, M.govde, 0, z0 + 0.2, 7), kutu(5.4, 0.4, 0.8, M.govde, 0, z0 + 0.2, -3.6));
-    const sirt2 = dolgu(6.2, 10.4, 0.8);
-    const koltuk = dolgu(5.6, 0.7, 4);
-    g.add(sirt2, koltuk);
+    const sirt4 = dolgu(6.2, 10.4, 0.8);
+    const koltuk2 = dolgu(5.6, 0.7, 4);
+    g.add(sirt4, koltuk2);
     const st = [0, 1, 2, 3, 4, 5].map(() => boru(0.3, M.govde));
     g.add(...st);
     const lv = IKI.map(() => ({ pad: dolgu(1, 2.3, 3), rod: boru(0.28, M.govde), post: boru(0.42, M.koyu), up: boru(0.26, M.govde), cap: sil(0.6, 0.5, M.koyu, 0, 0, 0, "y") }));
@@ -23479,7 +23533,7 @@ var abductor = {
     const hal = tel();
     g.add(hal);
     const k = kule(g, z0, 7.8, -3.6, { h: 12.5, alt: true });
-    return { g, sirt: sirt2, koltuk, st, lv, hal, k, hy, z0 };
+    return { g, sirt: sirt4, koltuk: koltuk2, st, lv, hal, k, hy, z0 };
   },
   poz(m, d, t, e) {
     const hy = e.hy;
@@ -23497,11 +23551,11 @@ var abductor = {
       const K = H.clone().addScaledVector(dir, l1);
       const dy = K.y - (e.z0 + m.h("foot.L").y - m.j.zemin);
       const dz = Math.sqrt(Math.max(0.01, l2 * l2 - dy * dy - 0.3));
-      const A2 = V(K.x + sg * 0.55, K.y - dy, K.z - dz);
-      const ax = A2.clone().sub(H).normalize();
+      const A6 = V(K.x + sg * 0.55, K.y - dy, K.z - dz);
+      const ax = A6.clone().sub(H).normalize();
       const pl = K.clone().sub(H);
       pl.addScaledVector(ax, -pl.dot(ax));
-      m.bacak(q, A2, pl, (10 + 28 * d) * sg * D);
+      m.bacak(q, A6, pl, (10 + 28 * d) * sg * D);
       const nrm = V(sg * Math.cos(ph), 0, -Math.sin(ph));
       const c = H.clone().addScaledVector(dir, 2.7).addScaledVector(nrm, 1.45);
       const l = e.lv[i];
@@ -23744,11 +23798,11 @@ var crunch = {
     for (const [q, sg] of IKI) {
       const H = m.dp("upperleg01" + q);
       const K = V(1.45 * sg, kp, 0.15);
-      const A2 = V(1.5 * sg, kp, K.z - l2 * 0.998);
-      const ax = A2.clone().sub(H).normalize();
+      const A6 = V(1.5 * sg, kp, K.z - l2 * 0.998);
+      const ax = A6.clone().sub(H).normalize();
       const pl = K.clone().sub(H);
       pl.addScaledVector(ax, -pl.dot(ax));
-      m.bacak(q, A2, pl, 0);
+      m.bacak(q, A6, pl, 0);
       m.dunyaKoy("foot" + q, new Quaternion().setFromAxisAngle(V(1, 0, 0), Math.PI));
     }
     const fl = kar(-4, 62, d);
@@ -23792,6 +23846,4994 @@ var hareket_a3_default = {
   oh_cable,
   crunch
 };
+
+// src/hareket-a4.js
+var X2 = V(1, 0, 0);
+var ZEM2 = (m) => m.j.zemin;
+var ORTA2 = (m) => V(0, m.h("upperleg01.L").y, m.h("upperleg01.L").z);
+var bacakL = (m) => [m.h("upperleg01.L").distanceTo(m.h("lowerleg01.L")), m.h("lowerleg01.L").distanceTo(m.h("foot.L"))];
+var dbKoy2 = (m, e, i, q, u) => {
+  e.ds[i].position.copy(m.dp("wrist" + q, m.el(q).g.clone()));
+  e.ds[i].quaternion.setFromUnitVectors(V(1, 0, 0), u.clone().normalize());
+};
+function barra2(r = 1.7, k = 0) {
+  const g = new Group();
+  g.add(sil(0.13, 13.2 - 2 * k, M.celik, 0, 0, 0));
+  for (const s of [1, -1]) g.add(sil(0.24, 4, M.celik, s * (8.5 - k), 0, 0), sil(0.4, 0.2, M.celik, s * (6.6 - k), 0, 0), plaka(r, 0.62, M.mavi, s * (7.1 - k)), plaka(r * 0.78, 0.42, M.lastik, s * (7.66 - k)), sil(0.36, 0.3, M.koyu, s * (8.05 - k), 0, 0));
+  return g;
+}
+function cubuk2(a, b, k, mat) {
+  const m = kutu(k, k, a.distanceTo(b), mat, 0, 0, 0);
+  m.position.copy(a).add(b).multiplyScalar(0.5);
+  m.lookAt(b);
+  return m;
+}
+var boru2 = (r, mat = M.celik) => sil(r, 1, mat, 0, 0, 0, "y");
+var tel2 = () => boru2(0.05, M.kablo);
+function bagla2(c, a, b) {
+  const u = b.clone().sub(a);
+  const l = Math.max(u.length(), 1e-3);
+  c.scale.y = l;
+  c.position.copy(a).addScaledVector(u, 0.5);
+  c.quaternion.setFromUnitVectors(V(0, 1, 0), u.multiplyScalar(1 / l));
+}
+var dolgu2 = (w, h, d, x = 0, y = 0, z = 0, mat = M.minder) => parca(new RoundedBoxGeometry(w, h, d, 3, Math.min(w, h, d) * 0.4), mat, x, y, z);
+function kalca3(m, on, P) {
+  m.don("root", on);
+  const r = m.h("root").clone().sub(ORTA2(m)).applyAxisAngle(X2, on * D);
+  m.k.root.position.copy(P.clone().add(r));
+}
+var SIRT_L2 = 4.3;
+function sirt2(m, C, phi, ho) {
+  const a = phi * D;
+  const dir = V(0, -Math.sin(a), Math.cos(a));
+  const n = V(0, Math.cos(a), Math.sin(a));
+  const H = C.clone().addScaledVector(dir, SIRT_L2).addScaledVector(n, ho);
+  kalca3(m, -90 + phi, H);
+  return { H, dir, n };
+}
+var ayakDon2 = (m, q, a, yaw = 0) => m.dunyaKoy("foot" + q, new Quaternion().setFromEuler(new Euler(a * D, yaw * D, 0, "YXZ")));
+function yerSirt2(m, C, phi = 0) {
+  const { H } = sirt2(m, C, phi, m.kiz ? 0.85 : 0.8);
+  m.don("spine03", 3);
+  m.don("spine01", m.kiz ? 12 : 4);
+  m.don("kuyruk0", -60, -70, 0);
+  if (m.kiz) m.don("sac0", -70, 0, 25);
+  kurek(m, -4, -8);
+  return H;
+}
+var INC2 = 30;
+function incl2(m, inc = INC2) {
+  const z0 = ZEM2(m);
+  const ys = z0 + 3.9;
+  const a = inc * D;
+  const dir = V(0, -Math.sin(a), Math.cos(a));
+  const n = V(0, Math.cos(a), Math.sin(a));
+  const H0 = V(0, ys + 1.15, -0.2);
+  const C = H0.clone().addScaledVector(dir, -SIRT_L2).addScaledVector(n, -(m.kiz ? 0.85 : 0.8));
+  return { C, H0, dir, n, ys };
+}
+function bank2(g, z0, top, z1, z2) {
+  const zc = (z1 + z2) / 2;
+  g.add(kutu(2.1, 0.55, z2 - z1, M.minder, 0, top - 0.28, zc), kutu(0.5, 0.3, z2 - z1 - 1.6, M.govde, 0, top - 0.7, zc));
+  for (const z of [z1 + 1.1, z2 - 1.1]) g.add(kutu(0.45, top - z0 - 0.7, 0.45, M.govde, 0, (top - 0.7 + z0) / 2, z), kutu(2.6, 0.3, 0.5, M.govde, 0, z0 + 0.15, z));
+}
+function egimBank(g, m) {
+  const z0 = ZEM2(m);
+  const { C, dir, n, ys } = incl2(m);
+  const sa = -8.2;
+  const sb = (C.y - ys) / Math.sin(INC2 * D) + 0.6;
+  const pad = kutu(2.1, 0.55, sb - sa, M.minder, 0, 0, 0);
+  pad.position.copy(C).addScaledVector(dir, (sa + sb) / 2).addScaledVector(n, -0.28);
+  pad.rotation.x = INC2 * D;
+  const sup = kutu(0.5, 0.3, sb - sa - 2.4, M.govde, 0, 0, 0);
+  sup.position.copy(C).addScaledVector(dir, (sa + sb) / 2).addScaledVector(n, -0.7);
+  sup.rotation.x = INC2 * D;
+  g.add(pad, sup);
+  g.add(kutu(2.1, 0.55, 4.6, M.minder, 0, ys - 0.28, 1.1), kutu(0.5, 0.3, 4.4, M.govde, 0, ys - 0.7, 1.1));
+  const zr = C.z + dir.z * (sa + 2.2);
+  const yr = C.y + dir.y * (sa + 2.2) - 0.7;
+  g.add(kutu(0.45, yr - z0, 0.45, M.govde, 0, (yr + z0) / 2, zr), kutu(2.6, 0.3, 0.5, M.govde, 0, z0 + 0.15, zr));
+  g.add(kutu(0.45, ys - 0.7 - z0, 0.45, M.govde, 0, (ys - 0.7 + z0) / 2, 3), kutu(2.6, 0.3, 0.5, M.govde, 0, z0 + 0.15, 3));
+  g.add(kutu(0.5, 0.3, 3 - zr + 0.6, M.govde, 0, z0 + 0.15, (3 + zr) / 2));
+}
+function rafKur(g) {
+  const r = [1, -1].map((s) => {
+    const q = new Group();
+    q.add(kutu(0.5, 1, 0.5, M.govde, 0, 0, -0.9), kutu(0.5, 0.4, 1, M.celik, 0, 0, -0.2), kutu(0.5, 0.4, 2.8, M.govde, 0, 0, -1));
+    q.position.x = 5 * s;
+    g.add(q);
+    return q;
+  });
+  return r;
+}
+function rafKoy(r, z0, y, z, y1) {
+  const ust = Math.max(y1, y + 0.8);
+  for (const q of r) {
+    q.position.z = z;
+    const [post, hook, foot] = q.children;
+    post.scale.y = ust - z0;
+    post.position.y = (ust + z0) / 2;
+    hook.position.y = y - 0.4;
+    foot.position.y = z0 + 0.2;
+  }
+}
+var A2 = {};
+var hareket_a4_default = A2;
+function egimBar(m, e, d, smith) {
+  const { C, dir, n } = incl2(m);
+  const H = yerSirt2(m, C, INC2);
+  for (const [q, s] of IKI) m.bacak(q, V((m.kiz ? 1.9 : 2.1) * s, ayakY(m), H.z + 3.3), V(0.45 * s, 1, 0.2), 14 * s * D);
+  kurek(m, -4, -12);
+  const L = boy(m);
+  const S = omuz(m, ".L");
+  const gx = m.kiz ? 2.9 : 3.4;
+  const p0 = S.clone().addScaledVector(n, 1.55).addScaledVector(dir, 1.2);
+  const p1 = V(0, S.y + L + 0.7, S.z + 0.55);
+  const p = V(0, kar(p0.y, p1.y, d), smith ? kar(p0.z, p1.z, 0.5) : kar(p0.z, p1.z, d));
+  for (const [q, s] of IKI) m.tut(q, V(gx * s, p.y, p.z), V(s, 0, 0), V(0, 1, 0.12), V(0.8 * s, -1, 0.5));
+  m.yumruk(1);
+  bakis(m, 0);
+  return { p, p1 };
+}
+A2.incline_bb = {
+  tempo: [1.3, 0.3, 1.7, 0.35],
+  kamera: [1, 6.9, 8.7, -2.2, 9.4],
+  kapak: [1, 1],
+  kur(m) {
+    const g = new Group();
+    egimBank(g, m);
+    const bar = barra2(1.7);
+    g.add(bar);
+    return { g, bar, raf: rafKur(g), z0: ZEM2(m) };
+  },
+  poz(m, d, t, e) {
+    const { p, p1 } = egimBar(m, e, d, false);
+    e.bar.position.copy(p);
+    rafKoy(e.raf, e.z0, p1.y, p1.z, p1.y + 1.2);
+  }
+};
+function benchBar(m, e, d, smith) {
+  const H = yerSirt2(m, V(0, e.top, -4.6));
+  for (const [q, s] of IKI) m.bacak(q, V((m.kiz ? 1.9 : 2.1) * s, ayakY(m), H.z + 3.5), V(0.45 * s, 1, 0.2), 14 * s * D);
+  kurek(m, -4, -12);
+  const L = boy(m);
+  const gx = m.kiz ? 2.9 : 3.4;
+  const S = omuz(m, ".L");
+  const y1 = S.y + L + 0.7;
+  const z = smith ? S.z + 0.6 : kar(S.z + (m.kiz ? 1.15 : 0.9), S.z + 0.2, d);
+  const p = V(0, kar(e.top + 2.62, y1, d), z);
+  for (const [q, s] of IKI) m.tut(q, V(gx * s, p.y, p.z), V(s, 0, 0), V(0, 1, 0.12), V(0.8 * s, -1, 0.5));
+  m.yumruk(1);
+  bakis(m, 0);
+  return { p, y1 };
+}
+var DEC = -20;
+function declPlan(m) {
+  const z0 = ZEM2(m);
+  const C = V(0, z0 + 3.2, -3.6);
+  const a = DEC * D;
+  const dir = V(0, -Math.sin(a), Math.cos(a));
+  const n = V(0, Math.cos(a), Math.sin(a));
+  const H = C.clone().addScaledVector(dir, SIRT_L2).addScaledVector(n, m.kiz ? 0.85 : 0.8);
+  const A6 = V(0, H.y - 3.5, H.z + 3.7);
+  return { z0, C, dir, n, H, A: A6 };
+}
+A2.decline_bb = {
+  tempo: [1.3, 0.3, 1.7, 0.35],
+  kamera: [1, 5.6, 7.4, -2, 9.6],
+  kapak: [1, 1],
+  kur(m) {
+    const g = new Group();
+    const { z0, C, dir, n, A: A6 } = declPlan(m);
+    const sa = -4.6;
+    const sb = SIRT_L2 + 3.4;
+    const pad = kutu(2.1, 0.55, sb - sa, M.minder, 0, 0, 0);
+    pad.position.copy(C).addScaledVector(dir, (sa + sb) / 2).addScaledVector(n, -0.28);
+    pad.rotation.x = DEC * D;
+    const sup = kutu(0.5, 0.3, sb - sa - 1.6, M.govde, 0, 0, 0);
+    sup.position.copy(C).addScaledVector(dir, (sa + sb) / 2).addScaledVector(n, -0.7);
+    sup.rotation.x = DEC * D;
+    g.add(pad, sup);
+    for (const so of [sa + 1, sb - 1]) {
+      const P = C.clone().addScaledVector(dir, so).addScaledVector(n, -0.7);
+      g.add(kutu(0.45, P.y - z0, 0.45, M.govde, 0, (P.y + z0) / 2, P.z), kutu(2.6, 0.3, 0.5, M.govde, 0, z0 + 0.15, P.z));
+    }
+    const P1 = C.clone().addScaledVector(dir, sa + 1);
+    const P2 = C.clone().addScaledVector(dir, sb - 1);
+    g.add(kutu(0.5, 0.3, P2.z - P1.z + 0.6, M.govde, 0, z0 + 0.15, (P1.z + P2.z) / 2));
+    const zp = A6.z + 2.4;
+    g.add(kutu(5, 0.3, 3.4, M.govde, 0, A6.y - (ayakY(m) - z0) - 0.15, A6.z + 0.7));
+    g.add(kutu(0.5, A6.y + 1 - z0, 0.5, M.govde, 0, (A6.y + 1 + z0) / 2, zp), kutu(2.6, 0.3, 0.5, M.govde, 0, z0 + 0.15, zp));
+    g.add(sil(0.5, 4.8, M.minder, 0, A6.y + 0.95, A6.z + 0.5), cubuk2(V(0, A6.y + 1, A6.z + 0.5), V(0, A6.y + 1, zp), 0.4, M.govde));
+    g.add(sil(0.5, 4.8, M.minder, 0, A6.y + 0.2, A6.z + 1.55));
+    const bar = barra2(1.7);
+    g.add(bar);
+    return { g, bar, raf: rafKur(g), z0 };
+  },
+  poz(m, d, t, e) {
+    const { C, A: A6 } = declPlan(m);
+    const H = yerSirt2(m, C, DEC);
+    for (const [q, s] of IKI) {
+      m.bacak(q, V(1.7 * s, A6.y, A6.z), V(0.3 * s, 1, 0.1), 8 * s * D);
+    }
+    kurek(m, -4, -12);
+    const L = boy(m);
+    const gx = m.kiz ? 3 : 3.5;
+    const S = omuz(m, ".L");
+    const { dir, n } = declPlan(m);
+    const p0 = S.clone().addScaledVector(n, 1.55).addScaledVector(dir, 2);
+    const y1 = S.y + L + 0.7;
+    const p = V(0, kar(p0.y, y1, d), kar(p0.z, S.z + 0.45, d));
+    for (const [q, s] of IKI) m.tut(q, V(gx * s, p.y, p.z), V(s, 0, 0), V(0, 1, 0.12), V(0.8 * s, -1, 0.5));
+    m.yumruk(1);
+    bakis(m, 0);
+    e.bar.position.copy(p);
+    rafKoy(e.raf, e.z0, y1, S.z + 0.45, y1 + 1.2);
+  }
+};
+function smithKur(g, z0, ust) {
+  const sm = new Group();
+  const car = [];
+  for (const s of [1, -1]) {
+    sm.add(kutu(0.6, ust - z0, 0.7, M.govde, 6.3 * s, (ust + z0) / 2, -1), kutu(0.5, 0.35, 4.8, M.govde, 6.3 * s, z0 + 0.18, -1));
+    sm.add(sil(0.09, ust - z0 - 0.6, M.celik, 6.3 * s, (ust + z0) / 2, -0.55, "y"));
+    const c = kutu(0.9, 1.5, 1.5, M.koyu, 6.3 * s, 0, -0.3);
+    sm.add(c);
+    car.push(c);
+    for (let i = 0; i < 6; i++) sm.add(kutu(0.5, 0.18, 0.5, M.celik, 6.3 * s, z0 + 2.4 + i * 1.6, -0.62));
+  }
+  sm.add(kutu(13.2, 0.6, 0.7, M.govde, 0, ust, -1), kutu(13.2, 0.4, 0.5, M.govde, 0, z0 + 0.2, -1));
+  g.add(sm);
+  return { sm, car };
+}
+var smithKoy = (sj, y, z) => {
+  sj.sm.position.z = z;
+  for (const c of sj.car) c.position.y = y;
+};
+A2.smith_bench = {
+  tempo: [1.3, 0.3, 1.7, 0.35],
+  kamera: [1, 5.8, 6.8, -1.6, 10.4],
+  kapak: [1, 1],
+  ust: 0.16,
+  kur(m) {
+    const g = new Group();
+    const z0 = ZEM2(m);
+    const top = z0 + 3.9;
+    bank2(g, z0, top, -10.2, 1);
+    const bar = barra2(1.7);
+    g.add(bar);
+    return { g, bar, top, sj: smithKur(g, z0, z0 + 12.8) };
+  },
+  poz(m, d, t, e) {
+    const { p } = benchBar(m, e, d, true);
+    e.bar.position.copy(p);
+    smithKoy(e.sj, p.y, p.z);
+  }
+};
+A2.smith_incline = {
+  tempo: [1.3, 0.3, 1.7, 0.35],
+  kamera: [1, 6.4, 8, -1.6, 10.4],
+  kapak: [1, 1],
+  kur(m) {
+    const g = new Group();
+    egimBank(g, m);
+    const bar = barra2(1.7);
+    g.add(bar);
+    return { g, bar, sj: smithKur(g, ZEM2(m), ZEM2(m) + 14.2) };
+  },
+  poz(m, d, t, e) {
+    const { p } = egimBar(m, e, d, true);
+    e.bar.position.copy(p);
+    smithKoy(e.sj, p.y, p.z);
+  }
+};
+function yatBody(m, top) {
+  if (top === void 0) {
+    const { C, dir, n } = incl2(m);
+    const H2 = yerSirt2(m, C, INC2);
+    for (const [q, s] of IKI) m.bacak(q, V((m.kiz ? 1.9 : 2.1) * s, ayakY(m), H2.z + 3.3), V(0.45 * s, 1, 0.2), 14 * s * D);
+    kurek(m, -4, -12);
+    return { dir, n };
+  }
+  const H = yerSirt2(m, V(0, top, -4.6));
+  for (const [q, s] of IKI) m.bacak(q, V((m.kiz ? 1.9 : 2.1) * s, ayakY(m), H.z + 3.5), V(0.45 * s, 1, 0.2), 14 * s * D);
+  kurek(m, -4, -12);
+  return { dir: V(0, 0, 1), n: V(0, 1, 0) };
+}
+function flyKollar(m, e, d) {
+  const L = boy(m);
+  const al = kar(8, 82, yum(d)) * D;
+  const R = L * 0.93 + 0.3;
+  IKI.forEach(([q, s], i) => {
+    const S = omuz(m, q);
+    const dir = V(Math.sin(al) * s, Math.cos(al) * 0.97 - 0.12 * Math.sin(al), 0.02).normalize();
+    const p = S.clone().addScaledVector(dir, R);
+    p.x = Math.max(p.x * s, 0.45) * s;
+    m.tut(q, p, V(0, 0, 1), dir, V(s, -0.6, 0.1));
+    dbKoy2(m, e, i, q, V(0, 0, 1));
+  });
+  m.yumruk(1);
+}
+var flyDb = (egim) => ({
+  tempo: [1.5, 0.45, 1.9, 0.35],
+  kamera: egim ? [1, 6.4, 7.8, -2.2, 9] : [1, 5.4, 6.2, -2.4, 8.8],
+  kapak: [1, 1],
+  kur(m) {
+    const g = new Group();
+    const ds = [dambil(0.9), dambil(0.9)];
+    g.add(...ds);
+    if (egim) egimBank(g, m);
+    else bank2(g, ZEM2(m), ZEM2(m) + 3.9, -10.2, 1);
+    return { g, ds, top: ZEM2(m) + 3.9 };
+  },
+  poz(m, d, t, e) {
+    yatBody(m, egim ? void 0 : e.top);
+    flyKollar(m, e, d);
+    bakis(m, 0);
+  }
+});
+A2.db_fly = flyDb(false);
+A2.incline_fly = flyDb(true);
+function enBank(g, z0, hb, z1, z2) {
+  const zc = (z1 + z2) / 2;
+  g.add(kutu(8.4, 0.55, z2 - z1, M.minder, 0, hb - 0.28, zc), kutu(7.4, 0.3, 0.5, M.govde, 0, hb - 0.7, zc));
+  for (const x of [-3.2, 3.2]) g.add(kutu(0.45, hb - z0 - 0.7, 0.45, M.govde, x, (hb - 0.7 + z0) / 2, zc), kutu(0.5, 0.3, 2.6, M.govde, x, z0 + 0.15, zc));
+}
+A2.bench_dips = {
+  tempo: [1.4, 0.3, 1.6, 0.4],
+  kamera: [0.9, 5.4, 7.2, -0.6, 8.8],
+  kapak: [1, 0.85],
+  kur(m) {
+    const g = new Group();
+    const z0 = ZEM2(m);
+    const hb = z0 + 4.2;
+    enBank(g, z0, hb, -4.2, -2.1);
+    return { g, hb, z0 };
+  },
+  poz(m, d, t, e) {
+    const L = boy(m) * 0.985 + 0.4;
+    const gx = m.kiz ? 2.3 : 2.9;
+    const on = kar(6, 14, d);
+    govde(m, on, 0, 0);
+    m.don("spine02", -2);
+    kurek(m, kar(-4, 4, d), kar(-4, 6, d));
+    const S = omuz(m, ".L");
+    const hz = -2.5;
+    const sy = e.hb + kar(L - 0.6, 3.3, d);
+    m.k.root.position.add(V(0, sy - S.y, hz + 0.6 + kar(0, 0, d) - S.z));
+    const H = V(0, m.dp("upperleg01.L").y, m.dp("upperleg01.L").z);
+    for (const [q, s] of IKI) m.bacak(q, V(1.1 * s, ayakY(m), H.z + 7.2), V(0.15 * s, 1, 0.1), 6 * s * D);
+    for (const [q, s] of IKI) m.tut(q, V(gx * s, e.hb + 0.12, hz), V(s, 0, 0.1), V(-0.1 * s, 0, 1), V(0.3 * s, 0.15, -1));
+    m.yumruk(0.1);
+    bakis(m, -on * 0.5);
+    kuyruk(m, t, -10);
+    sac(m, -on * 0.4, t);
+  }
+};
+function sinavPoz(m, d, t, hb, gx, dirsek, ic) {
+  const z0 = ZEM2(m);
+  const bB = bacakL(m)[0] + bacakL(m)[1];
+  const R = bB + 4.55;
+  const A0 = V(0, z0 + 1.25, -8.2);
+  const s0 = Math.min(0.97, 0.317 + hb / R);
+  const sB = Math.max(0.05, s0 - 0.195);
+  const aci = Math.asin(kar(s0, sB, d)) + (m.kiz ? 0.012 : 0);
+  const A6 = A0.clone();
+  const kal = A6.clone().add(V(0, Math.sin(aci), Math.cos(aci)).multiplyScalar(bB * 0.998));
+  const on = 90 - aci / D;
+  m.don("root", on);
+  const k = V(0, m.h("upperleg01.L").y, m.h("upperleg01.L").z);
+  const rr = m.h("root").clone().sub(k).applyAxisAngle(X2, on * D);
+  m.k.root.position.copy(kal.add(rr));
+  for (const [q, s] of IKI) {
+    m.bacak(q, V(0.75 * s, A6.y, A6.z), V(0.1 * s, -1, 0.1), 0);
+    m.dunyaKoy("foot" + q, new Quaternion().setFromAxisAngle(X2, 62 * D));
+    m.don("toe1-1" + q, -48);
+  }
+  kurek(m, kar(0, -4, d), kar(10, -8, d));
+  const a0 = Math.asin(s0);
+  const el = V(0, z0 + hb + 0.1, A6.z + Math.cos(a0) * R - 0.35);
+  for (const [q, s] of IKI) m.tut(q, V(gx * s, el.y, el.z), V(s, 0, 0.12), V(-(ic || 0.12) * s, 0, 1), V(dirsek * s, 0.35, -1));
+  m.yumruk(0.08);
+  bakis(m, -40 + hb * 4);
+  kuyruk(m, t, -38);
+  sac(m, -20, t);
+  return el;
+}
+A2.sinav_dar = {
+  tempo: [1.6, 0.2, 1, 0.4],
+  kamera: [1.15, 3.8, 5.6, -0.6, 9.4],
+  kapak: [0.2, 1.15],
+  ust: 0.16,
+  kur: () => ({ g: new Group() }),
+  poz(m, d, t) {
+    sinavPoz(m, d, t, 0, m.kiz ? 1 : 1.25, 0.1, 0.35);
+  }
+};
+A2.sinav_egim = {
+  tempo: [1.6, 0.2, 1, 0.4],
+  kamera: [1.15, 4.6, 6.4, -0.6, 9.4],
+  kapak: [0.2, 1.15],
+  ust: 0.16,
+  kur(m) {
+    const g = new Group();
+    const z0 = ZEM2(m);
+    enBank(g, z0, z0 + 3.9, -1.3, 1.3);
+    return { g };
+  },
+  poz(m, d, t, e) {
+    const el = sinavPoz(m, d, t, 3.9, m.kiz ? 2.5 : 3.25, 0.75, 0.12);
+    e.g.position.z = el.z;
+  }
+};
+function rig2(m, y, gx) {
+  const g = new Group();
+  const z0 = ZEM2(m);
+  const px = gx + 4.2;
+  const pz = -6.2;
+  g.add(sil(0.15, 2 * px + 1, M.celik, 0, y, 0));
+  for (const s of [1, -1]) {
+    g.add(kutu(0.5, y - z0 + 0.5, 0.5, M.govde, s * px, (y + z0) / 2 - 0.25, pz), kutu(0.5, 0.35, 5, M.govde, s * px, z0 + 0.18, pz + 1.2), kutu(0.45, 0.45, -pz + 0.5, M.govde, s * px, y - 0.1, pz / 2));
+    const br = kutu(0.3, 0.3, 7, M.govde, s * px, z0 + (y - z0) * 0.5, pz + 2.2);
+    br.rotation.x = -0.6;
+    g.add(br);
+  }
+  return g;
+}
+function bacakAsil2(m, fi, psi, xa = 0) {
+  const [l1, l2] = bacakL(m);
+  for (const [q, s] of IKI) {
+    const H = m.dp("upperleg01" + q);
+    const K = H.clone().add(V(0, -Math.cos(fi * D), Math.sin(fi * D)).multiplyScalar(l1));
+    const Aa = K.clone().add(V(0, -Math.cos(psi * D), Math.sin(psi * D)).multiplyScalar(l2 * 0.999));
+    Aa.x = H.x;
+    const mid = H.clone().add(Aa).multiplyScalar(0.5);
+    m.bacak(q, Aa, K.clone().sub(mid).add(V(0, 0, 0.05)), 6 * s * D);
+    m.dunyaKoy("foot" + q, new Quaternion().setFromAxisAngle(X2, 40 * D));
+  }
+}
+A2.chinup = {
+  tempo: [1.5, 0.35, 1.6, 0.5],
+  kamera: [0.6, 11.2, 11.8],
+  kapak: [1, 0.6],
+  kur(m) {
+    const bar_y = ZEM2(m) + 21;
+    return { g: rig2(m, bar_y, m.kiz ? 2.4 : 2.9), bar_y };
+  },
+  poz(m, d, t, e) {
+    const gx = m.kiz ? 2.4 : 2.9;
+    const L = boy(m) * 0.99 + 0.95;
+    govde(m, -kar(0, 10, d), 0, 0);
+    m.don("spine02", kar(0, 2, d));
+    kurek(m, kar(6, -2, d), kar(0, -4, d));
+    const S = omuz(m, ".L");
+    const yS = kar(e.bar_y - L, e.bar_y - 2, d);
+    m.k.root.position.add(V(0, yS - S.y, kar(0, -1, d) - S.z));
+    bacakAsil2(m, kar(-4, -10, d), kar(-8, -35, d), 0);
+    for (const [q, s] of IKI) m.tut(q, V(gx * s, e.bar_y, 0), V(-s, 0, 0), V(0, 1, -0.2), V(0.15 * s, -1, kar(0.3, 0.9, d)));
+    m.yumruk(1);
+    bakis(m, kar(0, 24, d));
+    kuyruk(m, t, 20);
+    sac(m, kar(0, -6, d), t);
+  }
+};
+A2.inv_row = {
+  tempo: [1.3, 0.4, 1.7, 0.4],
+  kamera: [1, 5.6, 6.8, 3, 11.6],
+  kapak: [1, 1],
+  kur(m) {
+    const by = ZEM2(m) + 9.6;
+    return { g: rig2(m, by, m.kiz ? 3.1 : 3.6), by };
+  },
+  poz(m, d, t, e) {
+    const z0 = ZEM2(m);
+    const [l1, l2] = bacakL(m);
+    const Lb = (l1 + l2) * 0.995;
+    const ho = m.kiz ? 0.85 : 0.8;
+    const gx = m.kiz ? 3.1 : 3.6;
+    const L = boy(m) * 0.985 + 0.8;
+    const reach = kar(L, 2, yum(d));
+    const ankle = V(0, ayakY(m), 10.6);
+    const sh = (a2) => {
+      const u2 = V(0, Math.sin(a2), -Math.cos(a2));
+      const n2 = V(0, Math.cos(a2), Math.sin(a2));
+      const H2 = ankle.clone().addScaledVector(u2, -Lb * 0).addScaledVector(V(0, Math.sin(a2), -Math.cos(a2)), Lb);
+      return { u: u2, n: n2, H: H2, S: H2.clone().addScaledVector(u2, SIRT_L2).addScaledVector(n2, ho + 0.7) };
+    };
+    let lo = 0.05;
+    let hi = 1.3;
+    for (let i = 0; i < 40; i++) {
+      const a2 = (lo + hi) / 2;
+      const S = sh(a2).S;
+      const dist = Math.hypot(S.y - e.by, S.z);
+      if (dist > reach) lo = a2;
+      else hi = a2;
+    }
+    const { H, u, n } = sh(lo);
+    const a = lo / D;
+    kalca3(m, -90 + a, H);
+    m.don("spine03", 3);
+    m.don("spine01", m.kiz ? 8 : 2);
+    m.don("kuyruk0", -60, -70, 0);
+    if (m.kiz) m.don("sac0", -70, 0, 25);
+    for (const [q, s] of IKI) {
+      m.bacak(q, V(0.9 * s, ankle.y, ankle.z), V(0.2 * s, 0.4, 0.6), 0);
+      ayakDon2(m, q, -a - 20);
+    }
+    kurek(m, kar(0, -4, d), kar(-4, -12, d));
+    for (const [q, s] of IKI) m.tut(q, V(gx * s, e.by, 0), V(s, 0, 0), V(0, 1, -0.2), V(0.5 * s, -0.6, kar(0.3, 0.9, d)));
+    m.yumruk(1);
+    bakis(m, kar(10, 22, d));
+  }
+};
+A2.shrug_bb = {
+  tempo: [0.9, 0.5, 1.5, 0.35],
+  kamera: [2.6, 9.4, 9.2],
+  kapak: [1, 2.6],
+  kur() {
+    const g = new Group();
+    const bar = barra2(1.7);
+    g.add(bar);
+    return { g, bar };
+  },
+  poz(m, d, t, e) {
+    govde(m, 1, 0.12, 0.05);
+    for (const [q, s] of IKI) m.bacak(q, V((m.kiz ? 1.5 : 1.85) * s, ayakY(m), 0), V(0.18 * s, 0, 1), 10 * s * D);
+    kurek(m, kar(-4, 22, d), 0);
+    const L = boy(m) * 0.985 + 0.85;
+    const gx = m.kiz ? 2.1 : 2.6;
+    const S = omuz(m, ".L");
+    const y = S.y - Math.sqrt(Math.max(1, L * L - (gx - S.x) ** 2));
+    const z = bacakOnu(m, y, S, 0.95);
+    for (const [q, s] of IKI) m.tut(q, V(gx * s, y, z), V(s, 0, 0), V(0, -1, 0), V(0.6 * s, 0, -1));
+    m.yumruk(1);
+    e.bar.position.set(0, y, z);
+    bakis(m, 0);
+    kuyruk(m, t);
+    sac(m, 0, t);
+  }
+};
+function kule2(g, z0, x, z, hp, fz, h = 15.5) {
+  const ust = z0 + h;
+  const n = 13;
+  const nk = 4;
+  for (const s of [1, -1]) g.add(kutu(0.4, h, 0.5, M.govde, x + s * 1.5, z0 + h / 2, z), sil(0.07, h - 1.2, M.celik, x + s * 0.6, z0 + h / 2, z, "y"));
+  g.add(kutu(3.4, 0.5, 0.7, M.govde, x, ust, z), kutu(4, 0.4, 2.8, M.govde, x, z0 + 0.2, z + 0.5), kutu(2.4, 0.5, 1.4, M.govde, x, ust + 0.5, z));
+  g.add(sil(0.55, 0.3, M.koyu, x, ust - 0.55, z + 0.55));
+  const sk = new Group();
+  for (let i = 0; i < n; i++) (i < nk ? sk : g).add(kutu(2.1, 0.36, 1.1, i % 2 ? M.koyu : M.lastik, x, z0 + 0.9 + (n - 1 - i) * 0.4, z));
+  const kb = tel2();
+  g.add(sk, kb);
+  const p = V(x, hp, z + fz * 0.9);
+  g.add(kutu(1.2, 0.8, 0.5, M.koyu, x, hp, z + fz * 0.9), sil(0.45, 0.3, M.celik, x, hp, z + fz * 0.9, "x"));
+  return { sk, kb, x, z, p, py: ust - 0.55, top: z0 + 0.9 + (n - 1) * 0.4 + 0.2, L0: null };
+}
+function halat22(k, c, a) {
+  bagla2(c, a, k.p);
+  const L = a.distanceTo(k.p);
+  k.L0 ??= L;
+  const lift = Math.abs(L - k.L0);
+  k.sk.position.y = lift;
+  bagla2(k.kb, V(k.x, k.py, k.z), V(k.x, k.top + lift, k.z));
+}
+var tutak = () => {
+  const g = new Group();
+  g.add(sil(0.2, 1.3, M.celik, 0, 0, 0, "y"), sil(0.32, 0.18, M.koyu, 0, 0.7, 0, "y"));
+  return g;
+};
+function stag2(m, on, alcal, hz, zf, zb, gx = 1.4) {
+  govde(m, on, alcal, hz);
+  m.bacak(".L", V(gx, ayakY(m), zf), V(0.15, 1, 0.5), 8 * D);
+  m.bacak(".R", V(-gx, ayakY(m), zb), V(-0.15, 1, 0.5), -8 * D);
+}
+function kablolar(hp, xs, z, fz) {
+  return function kur(m) {
+    const g = new Group();
+    const z0 = ZEM2(m);
+    const ks = xs.map((x) => kule2(g, z0, x, z, z0 + hp, fz));
+    const hd = ks.map(() => ({ c: tel2(), h: tutak() }));
+    for (const x of hd) g.add(x.c, x.h);
+    return { g, ks, hd, z0 };
+  };
+}
+var elTut = (m, e, i, q, s, G, f, hint) => {
+  m.tut(q, G, V(0, -1, 0), f, hint);
+  e.hd[i].h.position.copy(G);
+  halat22(e.ks[Math.min(i, e.ks.length - 1)], e.hd[i].c, G.clone().add(V(0, 0.7, 0)));
+};
+A2.cross_alt = {
+  tempo: [1.6, 0.4, 1.8, 0.4],
+  kamera: [0.45, 7.4, 9, 0.4, 11.5],
+  kapak: [1, 0.45],
+  kur: kablolar(1.4, [9.2, -9.2], 0, 1),
+  poz(m, d, t, e) {
+    stag2(m, 14, 0.5, -0.5, 1.8, -1.4);
+    m.don("spine02", -2);
+    kurek(m, -2, 2);
+    const R = boy(m) * 0.93 + 0.4;
+    const a = V(0, 0, 0);
+    IKI.forEach(([q, s], i) => {
+      const S = omuz(m, q);
+      const dir = V(kar(0.78, 0.1, yum(d)) * s, kar(-0.62, 0.32, d), kar(0.12, 0.93, d)).normalize();
+      const G = S.clone().addScaledVector(dir, R);
+      elTut(m, e, i, q, s, G, dir, V(0.3 * s, -1, 0.2));
+      a.add(G);
+    });
+    m.yumruk(1);
+    bakis(m, -14 + 10 * d);
+    kuyruk(m, t, 8);
+    sac(m, -16, t);
+  }
+};
+A2.cross_ust = {
+  tempo: [1.6, 0.4, 1.8, 0.4],
+  kamera: [0.45, 8, 9.4, 0.4, 11.5],
+  kapak: [1, 0.45],
+  kur: kablolar(13.6, [9.2, -9.2], 0, 1),
+  poz(m, d, t, e) {
+    stag2(m, 22, 0.55, -0.5, 1.8, -1.4);
+    m.don("spine02", -3);
+    kurek(m, -2, 2);
+    const R = boy(m) * 0.93 + 0.4;
+    IKI.forEach(([q, s], i) => {
+      const S = omuz(m, q);
+      const dir = V(kar(0.95, 0.12, yum(d)) * s, kar(0.3, -0.85, d), kar(0.1, 0.62, d)).normalize();
+      const G = S.clone().addScaledVector(dir, R);
+      elTut(m, e, i, q, s, G, dir, V(0.3 * s, -1, 0.2));
+    });
+    m.yumruk(1);
+    bakis(m, -20);
+    kuyruk(m, t, 12);
+    sac(m, -16, t);
+  }
+};
+A2.cable_fly_tek = {
+  tempo: [1.6, 0.4, 1.8, 0.4],
+  kamera: [0.45, 8, 9.4, 0.4, 11.5],
+  kapak: [1, 0.45],
+  kur: kablolar(11.4, [9.2], 0, 1),
+  poz(m, d, t, e) {
+    stag2(m, 12, 0.5, -0.5, 1.8, -1.4);
+    m.don("spine02", -2);
+    kurek(m, -2, 2);
+    const R = boy(m) * 0.93 + 0.4;
+    const S = omuz(m, ".L");
+    const th = kar(-4, 100, yum(d)) * D;
+    const dir = V(Math.cos(th), 0, Math.sin(th));
+    const G = S.clone().addScaledVector(dir, R);
+    G.y -= 0.3;
+    elTut(m, e, 0, ".L", 1, G, dir, V(0.3, -1, 0.2));
+    const P = m.tasi("root", -2.6, 1.8, 0.4);
+    m.tut(".R", P, V(0, 0, 1), V(0, -1, 0.2), V(-1, 0, -1));
+    m.yumruk(1, ".L");
+    m.yumruk(0.3, ".R");
+    bakis(m, -12);
+    kuyruk(m, t, 8);
+    sac(m, -16, t);
+  }
+};
+A2.cable_press = {
+  tempo: [1.2, 0.3, 1.7, 0.35],
+  kamera: [0.9, 8, 9.8, -3, 12.4],
+  kapak: [1, 1],
+  kur: kablolar(11, [9.2, -9.2], -9, -1),
+  poz(m, d, t, e) {
+    stag2(m, 12, 0.45, -0.4, 1.8, -1.4);
+    m.don("spine02", -2);
+    kurek(m, kar(-2, 6, d), kar(-2, 6, d));
+    const L = boy(m) * 0.985;
+    IKI.forEach(([q, s], i) => {
+      const S = omuz(m, q);
+      const G = V(S.x - 0.4 * s * d + 0.5 * s * (1 - d), S.y - kar(0.5, 0.1, d), S.z + kar(1, L, yum(d)) + 0.5);
+      G.x = kar(2.1, 0.5, d) * (m.kiz ? 0.92 : 1) * s;
+      elTut(m, e, i, q, s, G, V(0, 0, 1), V(0.9 * s, 0.2, -0.6));
+    });
+    m.yumruk(1);
+    bakis(m, -8);
+    kuyruk(m, t, 8);
+    sac(m, -10, t);
+  }
+};
+A2.cable_incline_fly = {
+  tempo: [1.6, 0.4, 1.8, 0.4],
+  kamera: [1, 6.4, 7.8, -2.2, 9.6],
+  kapak: [1, 1],
+  kur(m) {
+    const o = kablolar(1.3, [9.2, -9.2], -2.6, 1)(m);
+    egimBank(o.g, m);
+    return o;
+  },
+  poz(m, d, t, e) {
+    yatBody(m);
+    const L = boy(m);
+    const al = kar(8, 82, yum(d)) * D;
+    const R = L * 0.93 + 0.3;
+    IKI.forEach(([q, s], i) => {
+      const S = omuz(m, q);
+      const dir = V(Math.sin(al) * s, Math.cos(al) * 0.97 - 0.12 * Math.sin(al), 0.02).normalize();
+      const G = S.clone().addScaledVector(dir, R);
+      G.x = Math.max(G.x * s, 0.45) * s;
+      m.tut(q, G, V(0, -1, 0), V(0, 0, 1), V(s, -0.6, 0.1));
+      e.hd[i].h.position.copy(G);
+      e.hd[i].h.rotation.z = Math.PI / 2;
+      halat22(e.ks[i], e.hd[i].c, G);
+    });
+    m.yumruk(1);
+    bakis(m, 0);
+  }
+};
+A2.cable_pullover = {
+  tempo: [1.3, 0.4, 1.8, 0.4],
+  kamera: [1.2, 9, 10.2, 3, 10.6],
+  kapak: [1, 1.2],
+  kur(m) {
+    const g = new Group();
+    const z0 = ZEM2(m);
+    const k = kule2(g, z0, 0, 9.6, z0 + 16.8, -1, 17.4);
+    const bar = new Group();
+    bar.add(sil(0.13, 4.6, M.celik, 0, 0, 0), sil(0.19, 1.3, M.lastik, 1.2, 0, 0), sil(0.19, 1.3, M.lastik, -1.2, 0, 0));
+    const cab = tel2();
+    g.add(bar, cab);
+    return { g, k, bar, cab, z0 };
+  },
+  poz(m, d, t, e) {
+    govde(m, 22, 0.3, -0.4);
+    m.don("spine02", -3);
+    for (const [q, s] of IKI) m.bacak(q, V(1.7 * s, ayakY(m), 0), V(0.15 * s, 1, 0.9), 9 * s * D);
+    kurek(m, kar(8, -4, d), kar(2, -6, d));
+    const R = boy(m) * 0.985 + 0.3;
+    const th = kar(142, 22, yum(d)) * D;
+    let G0 = V(0, 0, 0);
+    for (const [q, s] of IKI) {
+      const S = omuz(m, q);
+      const dir = V(0.04 * s, -Math.cos(th), Math.sin(th));
+      const G = S.clone().addScaledVector(dir, R);
+      G.x = 1.3 * s * (m.kiz ? 0.9 : 1);
+      m.tut(q, G, V(s, 0, 0), V(0, 0.2, 1), V(0.4 * s, -0.4, -1));
+      G0 = G;
+    }
+    m.yumruk(1);
+    bakis(m, kar(-10, -22, d));
+    e.bar.position.set(0, G0.y + 0.1, G0.z);
+    halat22(e.k, e.cab, V(0, G0.y + 0.1, G0.z + 0.2));
+    kuyruk(m, t, 10);
+    sac(m, 10, t);
+  }
+};
+var PD = () => HAREKET.pulldown;
+var CR = () => HAREKET.cable_row;
+function vTutak() {
+  const g = new Group();
+  g.add(cubuk2(V(0, 0.55, 0), V(0.55, -0.1, 0), 0.16, M.celik), cubuk2(V(0, 0.55, 0), V(-0.55, -0.1, 0), 0.16, M.celik));
+  for (const s of [1, -1]) g.add(sil(0.17, 2.6, M.lastik, 0.55 * s, -0.25, 0, "z"), kutu(0.2, 0.7, 0.2, M.celik, 0.55 * s, 0.1, 0));
+  g.add(kutu(0.34, 0.5, 0.2, M.celik, 0, 0.6, 0));
+  return g;
+}
+var pdKur = (degis) => (m) => {
+  const e = PD().kur(m);
+  degis(m, e);
+  return e;
+};
+var pdBase = { tempo: [1.1, 0.3, 1.9, 0.35], kamera: [2.2, 9.6, 8.6] };
+A2.pulldown_v = {
+  ...pdBase,
+  kapak: [1, 1],
+  kur: pdKur((m, e) => {
+    e.bar.clear();
+    e.bar.add(vTutak());
+  }),
+  poz(m, d, t, e) {
+    PD().poz(m, d, t, e);
+    const b = e.bar.position;
+    for (const [q, s] of IKI) m.tut(q, b.clone().add(V(0.55 * s, -0.25, 0)), V(0, 0, 1), V(0, 1, 0.1), V(0.45 * s, -1, kar(-0.1, -0.9, d)));
+    m.yumruk(1);
+  }
+};
+A2.pulldown_ters = {
+  ...pdBase,
+  kapak: [1, 1],
+  kur: pdKur((m, e) => {
+    for (const c of e.bar.children.slice(1, 3)) c.visible = false;
+  }),
+  poz(m, d, t, e) {
+    PD().poz(m, d, t, e);
+    const b = e.bar.position;
+    const gx = m.kiz ? 2.3 : 2.8;
+    for (const [q, s] of IKI) m.tut(q, b.clone().add(V(gx * s, -0.25, 0)), V(-s, 0, 0), V(0, 1, -0.15), V(0.2 * s, -1, kar(-0.1, -0.9, d)));
+    m.yumruk(1);
+  }
+};
+A2.pulldown_tek = {
+  ...pdBase,
+  kapak: [1, 1],
+  kur: pdKur((m, e) => {
+    e.bar.clear();
+    e.bar.add(sil(0.17, 2, M.lastik, 0, -0.3, 0, "z"), kutu(0.2, 0.7, 0.2, M.celik, 0, 0.1, 0), kutu(0.34, 0.5, 0.2, M.celik, 0, 0.5, 0));
+  }),
+  poz(m, d, t, e) {
+    PD().poz(m, d, t, e);
+    const S = omuz(m, ".L");
+    const b = e.bar.position;
+    b.x = S.x * 0.9;
+    m.tut(".L", b.clone().add(V(0, -0.3, 0)), V(0, 0, 1), V(0, 1, 0.1), V(0.4, -1, kar(-0.1, -0.9, d)));
+    const k = m.dp("lowerleg01.R");
+    m.tut(".R", k.clone().add(V(-0.3, 0.95, 0.5)), V(-1, 0, 0.1), V(0.1, 0, 1), V(-0.5, -0.5, -1));
+    m.yumruk(1, ".L");
+    m.yumruk(0.2, ".R");
+    bagla2(e.kablo, b.clone().add(V(0, 0.5, 0)), V(0, e.ust, 1.55));
+  }
+};
+A2.pulldown_m = {
+  ...pdBase,
+  kapak: [1, 1],
+  kur: pdKur((m, e) => {
+    e.bar.visible = false;
+    e.kablo.visible = false;
+    e.rod = [1, 2].map(() => boru2(0.2, M.govde));
+    e.gr = [1, 2].map(() => sil(0.17, 2, M.lastik, 0, 0, 0, "z"));
+    e.g.add(...e.rod, ...e.gr);
+    e.cab = tel2();
+    e.g.add(e.cab);
+  }),
+  poz(m, d, t, e) {
+    PD().poz(m, d, t, e);
+    const b = e.bar.position;
+    const kz = e.kule;
+    IKI.forEach(([q, s], i) => {
+      const H = V(kar(3.6, 2.3, yum(d)) * (m.kiz ? 0.85 : 1) * s, b.y - 0.3, b.z);
+      m.tut(q, H, V(0, 0, 1), V(0.1 * s, 1, 0.1), V(0.5 * s, -1, kar(-0.1, -0.9, d)));
+      e.gr[i].position.copy(H);
+      bagla2(e.rod[i], V(3.4 * s, e.ust - 1, kz - 2.6), H.clone().add(V(0, 0.2, 0)));
+    });
+    m.yumruk(1);
+    bagla2(e.cab, V(0, e.ust, 1.55), b.clone().add(V(0, 0.5, b.z > 0 ? 0 : 0)));
+    e.cab.visible = false;
+  }
+};
+var crBase = { tempo: [1.1, 0.3, 1.8, 0.35], kamera: [1.25, 6.4, 6.8, 2.6, 10.4] };
+A2.row_genis = {
+  ...crBase,
+  kapak: [1, 1],
+  kur(m) {
+    const e = CR().kur(m);
+    e.kol.clear();
+    e.kol.add(sil(0.15, 7.4, M.celik, 0, 0, 0), sil(0.2, 1.5, M.lastik, 2.6, 0, 0), sil(0.2, 1.5, M.lastik, -2.6, 0, 0), kutu(0.34, 0.5, 0.2, M.celik, 0, 0.3, 0));
+    return e;
+  },
+  poz(m, d, t, e) {
+    CR().poz(m, d, t, e);
+    const p = e.kol.position;
+    const gx = m.kiz ? 2.9 : 3.4;
+    for (const [q, s] of IKI) m.tut(q, V(gx * s, p.y, p.z), V(s, 0, 0), V(0, 0.02, 1), V(1 * s, kar(0.1, 0.4, d), -0.5));
+    m.yumruk(1);
+  }
+};
+A2.row_tek = {
+  ...crBase,
+  kapak: [1, 1],
+  kur(m) {
+    const e = CR().kur(m);
+    e.kol.clear();
+    e.kol.add(sil(0.17, 1.8, M.lastik, 0, 0, 0, "z"), kutu(0.2, 0.6, 0.2, M.celik, 0, 0.3, 0), kutu(0.34, 0.2, 0.5, M.celik, 0, 0.55, 0.3));
+    return e;
+  },
+  poz(m, d, t, e) {
+    CR().poz(m, d, t, e);
+    const p = e.kol.position;
+    p.x = 0.9;
+    m.tut(".L", p.clone(), V(0, 0, 1), V(0, 0.02, 1).add(V(0, 1, 0)), V(0.6, -0.2, -1));
+    const k = m.dp("lowerleg01.R");
+    m.tut(".R", k.clone().add(V(-0.4, 0.95, 0.5)), V(-1, 0, 0.1), V(0.1, 0, 1), V(-0.5, -0.5, -1));
+    m.yumruk(1, ".L");
+    m.yumruk(0.2, ".R");
+    const a = p.clone().add(V(0, 0, 1.15));
+    bagla2(e.kablo, a, V(0, e.ky, e.kz));
+  }
+};
+function egil2(m, on, alcal, z, gen) {
+  govde(m, on, alcal, z);
+  m.don("spine03", -3);
+  m.don("spine01", -3);
+  for (const [q, s] of IKI) m.bacak(q, V(gen * s, ayakY(m), 0), V(0.2 * s, 0, 1), 8 * s * D);
+}
+A2.tbar = {
+  tempo: [1, 0.3, 1.7, 0.4],
+  kamera: [1, 6.4, 8.6, 2.2, 11],
+  kapak: [1, 1.15],
+  kur(m) {
+    const g = new Group();
+    const z0 = ZEM2(m);
+    const A0 = V(0, z0 + 0.8, 11.5);
+    g.add(kutu(1.4, 1, 1.4, M.govde, 0, z0 + 0.5, 11.9), kutu(3.2, 0.3, 3, M.govde, 0, z0 + 0.15, 11.9));
+    const shaft = boru2(0.13);
+    const pl = [0, 1, 2].map(() => boru2(1.05, M.lastik));
+    const cap = boru2(0.3, M.koyu);
+    const hd = vTutak();
+    g.add(shaft, ...pl, cap, hd);
+    return { g, A0, shaft, pl, cap, hd, z0 };
+  },
+  poz(m, d, t, e) {
+    const on = 62;
+    egil2(m, on, 1.1, -1.6, m.kiz ? 2.1 : 2.4);
+    kurek(m, kar(0, -3, d), kar(6, -12, d));
+    const S = omuz(m, ".L");
+    const L = boy(m) * 0.985 + 0.9;
+    const y0 = S.y - Math.sqrt(Math.max(1, L * L - (0.6 - S.x) ** 2));
+    const z0 = bacakOnu(m, y0, S, 0.95);
+    const y1 = S.y - Math.sqrt(Math.max(1, L * L - (0.6 - S.x) ** 2 - (z0 - S.z) ** 2));
+    const hedef = m.tasi("spine04", 0, 3.6, m.kiz ? 2.1 : 2.2);
+    const dd = yum(d);
+    const p = V(0, kar(y1, hedef.y, dd), kar(z0, hedef.z + 0.2, dd));
+    for (const [q2, s] of IKI) m.tut(q2, p.clone().add(V(0.55 * s, -0.25, 0)), V(0, 0, -1), V(0, -1, 0), V(0.5 * s, 0.1, -1));
+    m.yumruk(1);
+    bakis(m, -on * 0.5);
+    e.hd.position.copy(p);
+    const q = p.clone().add(V(0, -1.3, 0));
+    const u = q.clone().sub(e.A0).normalize();
+    const E = q.clone().addScaledVector(u, 3);
+    bagla2(e.shaft, e.A0, E);
+    e.pl.forEach((c, i) => bagla2(c, E.clone().addScaledVector(u, -0.2 - 0.5 * i), E.clone().addScaledVector(u, -0.5 - 0.5 * i)));
+    bagla2(e.cap, E.clone().addScaledVector(u, -0.1), E.clone().addScaledVector(u, 0.1));
+    kuyruk(m, t, -on * 0.5);
+    sac(m, -on * 0.75, t);
+  }
+};
+function erim2(m) {
+  if (!m.a4erim) {
+    m.sifirla();
+    const S = omuz(m, ".L");
+    m.tut(".L", S.clone().add(V(0, -50, 0)), V(1, 0, 0), V(0, -1, 0), V(0.6, 0.1, -1));
+    m.a4erim = m.dp("wrist.L", m.el(".L").g.clone()).distanceTo(S);
+    m.sifirla();
+  }
+  return m.a4erim;
+}
+A2.sumo_dl = {
+  tempo: [1.7, 0.3, 1.5, 0.5],
+  kamera: [1, 8.2, 9, 0.2, 10.4],
+  kapak: [0.6, 1],
+  kur(m) {
+    erim2(m);
+    const g = new Group();
+    const bar = barra2(1.7);
+    g.add(bar);
+    return { g, bar };
+  },
+  poz(m, d, t, e) {
+    const z0 = ZEM2(m);
+    const gx = m.kiz ? 1 : 1.2;
+    const fx = m.kiz ? 3 : 3.5;
+    const on0 = 50;
+    const L = erim2(m) * 0.998;
+    const yz2 = 2.25;
+    const ayak = () => {
+      for (const [q, s] of IKI) m.bacak(q, V(fx * s, ayakY(m), 0), V(0.9 * s, 0, 1), 28 * s * D);
+    };
+    const hz = (dd) => kar(-1, -0.1, yum(dd));
+    const kur = (alcal, dd, on_) => {
+      m.sifirla();
+      govde(m, on_, alcal, hz(dd));
+      m.don("spine03", kar(-2, -3, dd));
+      m.don("spine01", kar(-3, -4, dd));
+      ayak();
+      kurek(m, kar(-4, -2, dd), -6);
+      const S = omuz(m, ".L");
+      const zz = 0.5;
+      return [S, S.y - Math.sqrt(Math.max(1, L * L - (gx - S.x) ** 2 - (zz - S.z) ** 2)), zz];
+    };
+    let al0 = 3;
+    for (let i = 0; i < 5; i++) al0 += kur(al0, 0, on0)[1] - (z0 + yz2 + 0.03);
+    const on = kar(on0, 2, Math.pow(yum(d), 1.25));
+    const [, y, z] = kur(kar(al0, 0.12, yum(Math.min(1, d * 1.1))), d, on);
+    for (const [q, s] of IKI) m.tut(q, V(gx * s, Math.max(y, z0 + yz2), z), V(s, 0, 0), V(0, -1, 0), V(0.4 * s, 0.1, -1));
+    m.yumruk(1);
+    bakis(m, -on * 0.4);
+    const gm = m.dp("wrist.L", m.el(".L").g.clone()).add(m.dp("wrist.R", m.el(".R").g.clone())).multiplyScalar(0.5);
+    e.bar.position.set(0, Math.max(gm.y, z0 + yz2), gm.z);
+    kuyruk(m, t, -on * 0.5);
+    sac(m, -on * 0.75, t);
+  }
+};
+A2.assist_pull = {
+  tempo: [1.5, 0.35, 1.6, 0.5],
+  kamera: [0.6, 10.8, 11.6],
+  kapak: [1, 0.6],
+  kur(m) {
+    const z0 = ZEM2(m);
+    const bar_y = z0 + 21;
+    const g = rig2(m, bar_y, m.kiz ? 3 : 3.4);
+    const pad = dolgu2(4.6, 0.8, 3.2);
+    const col = kutu(0.9, 1, 0.9, M.govde, 0, 0, 0);
+    g.add(pad, col, kutu(4.4, 0.35, 5, M.govde, 0, z0 + 0.18, -1));
+    kule2(g, z0, 0, -9.4, z0 + 3, 1, 14);
+    return { g, bar_y, pad, col, z0 };
+  },
+  poz(m, d, t, e) {
+    const gx = m.kiz ? 3 : 3.4;
+    const L = boy(m) * 0.99 + 0.95;
+    govde(m, -kar(0, 8, d), 0, 0);
+    m.don("spine02", kar(0, 2, d));
+    kurek(m, kar(6, -2, d), kar(0, -4, d));
+    const S = omuz(m, ".L");
+    const yS = kar(e.bar_y - L, e.bar_y - 1.25, d);
+    m.k.root.position.add(V(0, yS - S.y, kar(0, -0.8, d) - S.z));
+    const [l1] = bacakL(m);
+    bacakAsil2(m, kar(2, 4, d), -90, 0);
+    m.dunyaKoy("foot.L", new Quaternion().setFromAxisAngle(X2, -70 * D));
+    m.dunyaKoy("foot.R", new Quaternion().setFromAxisAngle(X2, -70 * D));
+    const K = m.dp("lowerleg01.L");
+    e.pad.position.set(0, K.y - 0.85, K.z - 0.9);
+    bagla2(e.col, V(0, e.z0 + 0.3, K.z - 0.9), V(0, K.y - 1.25, K.z - 0.9));
+    e.col.scale.x = 1;
+    for (const [q, s] of IKI) m.tut(q, V(gx * s, e.bar_y, 0), V(s, 0, 0), V(0, 1, -0.2), V(0.3 * s, -1, kar(0, 0.3, d)));
+    m.yumruk(1);
+    bakis(m, kar(0, 14, d));
+    kuyruk(m, t, 20);
+    sac(m, kar(0, -6, d), t);
+  }
+};
+A2.ters_pec = {
+  tempo: [1.5, 0.4, 1.8, 0.4],
+  kamera: [0.8, 7.2, 10.2, 1.2, 10.4],
+  kapak: [1, 0.8],
+  kur(m) {
+    const g = new Group();
+    const z0 = ZEM2(m);
+    const hy = z0 + 5.9;
+    g.add(kutu(0.8, 0.4, 14, M.govde, 0, z0 + 0.2, 3), kutu(5.4, 0.4, 0.8, M.govde, 0, z0 + 0.2, -3.6), kutu(6.4, 0.4, 0.8, M.govde, 0, z0 + 0.2, 9.4));
+    const koltuk2 = dolgu2(5, 0.7, 4.2);
+    const pad = dolgu2(5.4, 7, 0.9);
+    g.add(koltuk2, pad, kutu(0.5, 1, 0.5, M.govde, 0, 0, 0));
+    const st = g.children[g.children.length - 1];
+    const col = boru2(0.5, M.govde);
+    const lv = IKI.map(() => ({ rod: boru2(0.26, M.govde), grip: boru2(0.17, M.celik), cap: sil(0.5, 0.8, M.koyu, 0, 0, 0, "y") }));
+    for (const l of lv) g.add(...Object.values(l));
+    g.add(col);
+    return { g, hy, z0, koltuk: koltuk2, pad, st, col, lv };
+  },
+  poz(m, d, t, e) {
+    const hy = e.hy;
+    govde(m, 6, m.h("upperleg01.L").y - hy, 0);
+    m.don("spine03", -2);
+    for (const [q, s] of IKI) m.bacak(q, V(1.75 * s, ayakY(m), m.h("upperleg01.L").z + 3.6), V(0.2 * s, 1, 0.3), 9 * s * D);
+    kurek(m, kar(0, 3, d), kar(-2, -10, d));
+    e.koltuk.position.set(0, hy - 1.2, m.h("upperleg01.L").z + 0.4);
+    const S0 = omuz(m, ".L");
+    const yh = S0.y - 0.2;
+    const zp = S0.z + 2;
+    e.pad.position.set(0, S0.y - 1.4, zp + 0.5);
+    bagla2(e.st, V(0, e.z0 + 0.1, zp + 1.4), V(0, S0.y - 4.2, zp + 1.4));
+    const th = kar(100, -14, d) * D;
+    const R = boy(m) * 0.93 + 0.3;
+    IKI.forEach(([q, s], i) => {
+      const S = omuz(m, q);
+      const dir = V(s * Math.cos(th), 0, Math.sin(th));
+      const G = S.clone().addScaledVector(dir, R);
+      G.y = yh;
+      m.tut(q, G, V(0, -1, 0), dir, V(0.2 * s, -1, -0.6));
+      const l = e.lv[i];
+      const P = V(0.9 * s, yh, zp + 2);
+      l.cap.position.copy(P);
+      bagla2(l.rod, P, V(G.x, yh + 0, G.z));
+      bagla2(l.grip, V(G.x, yh - 0.8, G.z), V(G.x, yh + 0.1, G.z));
+    });
+    bagla2(e.col, V(0, e.z0 + 0.1, zp + 2), V(0, yh - 0.4, zp + 2));
+    m.yumruk(1);
+    bakis(m, -4);
+    kuyruk(m, t, 6);
+    sac(m, 8, t);
+  }
+};
+var CP = hareket_a3_default.chest_press;
+A2.decline_m = {
+  tempo: [1.5, 0.35, 1.8, 0.4],
+  kamera: CP.kamera,
+  kapak: CP.kapak,
+  kur: (m) => CP.kur(m),
+  poz(m, d, t, e) {
+    CP.poz(m, d, t, e);
+  }
+};
+var SAG = /(clavicle|upperarm|lowerarm|wrist|finger).*\.R$/;
+A2.iso_press = {
+  tempo: [1.5, 0.35, 1.8, 0.4],
+  kamera: CP.kamera,
+  kapak: CP.kapak,
+  kur: (m) => CP.kur(m),
+  poz(m, d, t, e) {
+    const kemik = m.mesh.skeleton.bones.filter((b) => SAG.test(b.name));
+    const lv = Object.values(e.lv[1]);
+    CP.poz(m, 1 - d, t, e);
+    const q = kemik.map((b) => b.quaternion.clone());
+    const tr = lv.map((o) => [o.position.clone(), o.quaternion.clone(), o.scale.clone()]);
+    m.sifirla();
+    CP.poz(m, d, t, e);
+    kemik.forEach((b, i) => b.quaternion.copy(q[i]));
+    lv.forEach((o, i) => {
+      o.position.copy(tr[i][0]);
+      o.quaternion.copy(tr[i][1]);
+      o.scale.copy(tr[i][2]);
+    });
+  }
+};
+
+// src/hareket-a5.js
+var dolgu3 = (w, h, d, x = 0, y = 0, z = 0, mat = M.minder) => parca(new RoundedBoxGeometry(w, h, d, 3, Math.min(w, h, d) * 0.4), mat, x, y, z);
+var boru3 = (r, mat = M.celik) => sil(r, 1, mat, 0, 0, 0, "y");
+var tel3 = () => boru3(0.05, M.kablo);
+function bagla3(c, a, b) {
+  const u = b.clone().sub(a);
+  const l = Math.max(u.length(), 1e-3);
+  c.scale.y = l;
+  c.position.copy(a).addScaledVector(u, 0.5);
+  c.quaternion.setFromUnitVectors(V(0, 1, 0), u.multiplyScalar(1 / l));
+}
+var kol2 = (m) => [m.h("lowerarm01.L").distanceTo(m.h("upperarm01.L")), m.h("wrist.L").distanceTo(m.h("lowerarm01.L"))];
+var kurDb2 = () => {
+  const g = new Group();
+  const ds = [dambil(0.85), dambil(0.85)];
+  g.add(...ds);
+  return { g, ds };
+};
+var dbKoy3 = (m, e, i, q, u) => {
+  e.ds[i].position.copy(m.dp("wrist" + q, m.el(q).g.clone()));
+  e.ds[i].quaternion.setFromUnitVectors(V(1, 0, 0), u.clone().normalize());
+};
+function tutBilek(m, q, W, u, f, dirsek) {
+  m.tut(q, W, u, f, dirsek);
+  const Q = m.dq("wrist" + q);
+  const P = W.clone().add(m.el(q).g.clone().applyQuaternion(Q));
+  m.tut(q, P, u, f, dirsek);
+  return P;
+}
+function otur(m, on, oy, zh = -0.3, gen = 1.65) {
+  govde(m, on, m.h("upperleg01.L").y - oy - 0.05, zh - m.h("upperleg01.L").z);
+  const dz = m.h("upperleg01.L").distanceTo(m.h("lowerleg01.L")) - 0.35;
+  for (const [q, s] of IKI) m.bacak(q, V(gen * s, ayakY(m), zh + dz + 0.1), V(0.1 * s, 1, 1.2), 10 * s * D);
+}
+function koltuk(g, z0, oy, zc = -0.3, w = 2.6, d = 3.6) {
+  g.add(dolgu3(w, 0.6, d, 0, oy - 0.3, zc), kutu(0.5, oy - 0.6 - z0, 0.5, M.govde, 0, (oy - 0.6 + z0) / 2, zc - 0.4), kutu(3.2, 0.3, 0.5, M.govde, 0, z0 + 0.15, zc - 0.4), kutu(0.5, 0.3, 3.2, M.govde, 0, z0 + 0.15, zc - 0.4));
+}
+function thighPoint(H, K, z, x, up) {
+  const t = Math.min(1, Math.max(0, (z - H.z) / (K.z - H.z)));
+  return V(x, kar(H.y, K.y, t) + up, z);
+}
+function egilKadar(m, Ef, alcal, z, a0 = 10, a1 = 85) {
+  const [l1] = kol2(m);
+  let en = a0;
+  let ey = 1e9;
+  for (let a = a0; a <= a1; a += 1.5) {
+    m.sifirla();
+    govde(m, a, alcal, z);
+    const S = omuz(m, ".L");
+    const h = Math.abs(S.distanceTo(Ef(S)) - l1 * 0.99);
+    if (h < ey) [en, ey] = [a, h];
+  }
+  m.sifirla();
+  return en;
+}
+function ezBar(m) {
+  const g = new Group();
+  const bar = new Group();
+  const px = (m.kiz ? 1.6 : 2) + 1.25;
+  const zz = [[-px, 0], [-1.7, 0], [-0.9, 0.38], [0, -0.38], [0.9, 0.38], [1.7, 0], [px, 0]];
+  for (let i = 0; i < zz.length - 1; i++) {
+    const c = boru3(0.13);
+    bagla3(c, V(zz[i][0], 0, zz[i][1]), V(zz[i + 1][0], 0, zz[i + 1][1]));
+    bar.add(c);
+  }
+  for (const s of [1, -1]) bar.add(sil(0.2, 1.6, M.celik, s * (px + 0.4), 0, 0), plaka(1.45, 0.36, M.kirmizi, s * px), plaka(1.15, 0.3, M.lastik, s * (px + 0.33)), sil(0.3, 0.2, M.koyu, s * (px + 0.55), 0, 0));
+  g.add(bar);
+  return { g, bar };
+}
+function yasla2(o, a, b, n, th) {
+  const y = b.clone().sub(a).normalize();
+  const z = n.clone().addScaledVector(y, -n.dot(y)).normalize();
+  const x = y.clone().cross(z);
+  o.quaternion.setFromRotationMatrix(new Matrix4().makeBasis(x, y, z));
+  o.position.copy(a).add(b).multiplyScalar(0.5).addScaledVector(z, th / 2);
+}
+function elGrip2(m, S, dir, yon, ek = 0.85) {
+  const [l1, l2] = kol2(m);
+  const E = S.clone().addScaledVector(dir.clone().normalize(), l1);
+  return { E, p: E.clone().addScaledVector(yon.clone().normalize(), l2 + ek) };
+}
+function tutDirsek(m, q, S, E, G, u, f) {
+  m.tut(q, G, u, f, E.clone().sub(S.clone().add(G).multiplyScalar(0.5)));
+}
+var SIRT_L3 = 4.3;
+function egimBank2(m, inc) {
+  const z0 = m.j.zemin;
+  const ys = z0 + 3.9;
+  const a = inc * D;
+  const dir = V(0, -Math.sin(a), Math.cos(a));
+  const n = V(0, Math.cos(a), Math.sin(a));
+  const H0 = V(0, ys + 1.15, -0.2);
+  const C = H0.clone().addScaledVector(dir, -SIRT_L3).addScaledVector(n, -(m.kiz ? 0.85 : 0.8));
+  return { C, H0, dir, n, ys, z0, a };
+}
+function egimKur(g, m, inc) {
+  const { C, dir, n, ys, z0 } = egimBank2(m, inc);
+  const sa = -6.6;
+  const sb = (C.y - ys) / Math.sin(inc * D) + 0.6;
+  const pad = kutu(2.1, 0.55, sb - sa, M.minder, 0, 0, 0);
+  pad.position.copy(C).addScaledVector(dir, (sa + sb) / 2).addScaledVector(n, -0.28);
+  pad.rotation.x = inc * D;
+  const sup = kutu(0.5, 0.3, sb - sa - 2.4, M.govde, 0, 0, 0);
+  sup.position.copy(C).addScaledVector(dir, (sa + sb) / 2).addScaledVector(n, -0.7);
+  sup.rotation.x = inc * D;
+  g.add(pad, sup);
+  g.add(kutu(2.1, 0.55, 4.6, M.minder, 0, ys - 0.28, 1.1), kutu(0.5, 0.3, 4.4, M.govde, 0, ys - 0.7, 1.1));
+  const zr = C.z + dir.z * (sa + 2.2);
+  const yr = C.y + dir.y * (sa + 2.2) - 0.7;
+  g.add(kutu(0.45, yr - z0, 0.45, M.govde, 0, (yr + z0) / 2, zr), kutu(2.6, 0.3, 0.5, M.govde, 0, z0 + 0.15, zr));
+  g.add(kutu(0.45, ys - 0.7 - z0, 0.45, M.govde, 0, (ys - 0.7 + z0) / 2, 3), kutu(2.6, 0.3, 0.5, M.govde, 0, z0 + 0.15, 3));
+  g.add(kutu(0.5, 0.3, 3 - zr + 0.6, M.govde, 0, z0 + 0.15, (3 + zr) / 2));
+}
+function egimYat(m, inc, ayZ = 3.3) {
+  const { C, dir, n, z0 } = egimBank2(m, inc);
+  const H = C.clone().addScaledVector(dir, SIRT_L3).addScaledVector(n, m.kiz ? 0.85 : 0.8);
+  const on = -90 + inc;
+  m.don("root", on);
+  const ORTA4 = V(0, m.h("upperleg01.L").y, m.h("upperleg01.L").z);
+  const r = m.h("root").clone().sub(ORTA4).applyAxisAngle(V(1, 0, 0), on * D);
+  m.k.root.position.copy(H.clone().add(r));
+  m.don("spine03", 3);
+  m.don("spine01", m.kiz ? 12 : 4);
+  m.don("kuyruk0", -60, -70, 0);
+  if (m.kiz) m.don("sac0", -70, 0, 25);
+  kurek(m, -4, -8);
+  for (const [q, s] of IKI) m.bacak(q, V((m.kiz ? 1.9 : 2.1) * s, ayakY(m), H.z + ayZ), V(0.45 * s, 1, 0.2), 14 * s * D);
+  return { H, dir, n, z0 };
+}
+var curlU = (s, don) => V(-kar(0.2, 1, don) * s, 0, kar(-1, 0, don)).normalize();
+var ez_curl = { ...hareket_a2_default.bb_curl, kur: ezBar };
+var incline_curl = {
+  tempo: [1.3, 0.3, 2, 0.4],
+  kamera: [1, 6.4, 7.4, -1.2, 9.4],
+  kapak: [0.9, 1.2],
+  kur(m) {
+    const e = kurDb2();
+    egimKur(e.g, m, 58);
+    return e;
+  },
+  poz(m, d, t, e) {
+    egimYat(m, 58);
+    m.don("neck01", 14);
+    const a = kar(6, 138, d) * D;
+    IKI.forEach(([q, s], i) => {
+      const S = omuz(m, q);
+      const { E, p } = elGrip2(m, S, V(0.1 * s, -1, -0.2), V(0.02 * s, -Math.cos(a), Math.sin(a)));
+      const u = curlU(s, yum(Math.min(1, d * 1.6)));
+      tutDirsek(m, q, S, E.clone().add(V(0, 0, -0.5)), p, u, V(0.02 * s, -Math.cos(a), Math.sin(a)));
+      dbKoy3(m, e, i, q, u);
+    });
+    m.yumruk(1);
+    bakis(m, 10);
+  }
+};
+function padCurl(lever) {
+  const PAD = 52 * D;
+  const ua = V(0, -Math.sin(PAD), Math.cos(PAD));
+  const up = V(0, Math.cos(PAD), Math.sin(PAD));
+  return {
+    tempo: [1.3, 0.3, 2, 0.4],
+    kamera: [0.9, 6.6, 7, 1.4, 8.6],
+    kapak: [0.9, 1],
+    kur(m) {
+      const e = lever ? { g: new Group() } : ezBar(m);
+      const z0 = m.j.zemin;
+      e.oy = m.h("lowerleg01.L").y + 0.1;
+      e.z0 = z0;
+      koltuk(e.g, z0, e.oy, -0.3);
+      e.pad = dolgu3(lever ? 3.8 : 4.2, 1, 0.8);
+      e.post = boru3(0.3, M.govde);
+      e.g.add(e.pad, e.post);
+      if (lever) {
+        e.lv = IKI.map(() => ({ arm: boru3(0.3, M.govde), cap: sil(0.55, 0.9, M.koyu, 0, 0, 0, "x"), cross: boru3(0.17, M.celik), post: boru3(0.4, M.koyu) }));
+        for (const l of e.lv) e.g.add(...Object.values(l));
+      }
+      return e;
+    },
+    poz(m, d, t, e) {
+      otur(m, 26, e.oy, -0.9);
+      kurek(m, 0, -2);
+      const [l1, l2] = kol2(m);
+      const a = kar(0.1, 118, d) * D;
+      const gx = lever ? 1.5 : m.kiz ? 1.45 : 1.8;
+      const Gs = [];
+      let a0, a1;
+      IKI.forEach(([q, s]) => {
+        const S = omuz(m, q);
+        const E = S.clone().addScaledVector(V(0.05 * s, ua.y, ua.z).normalize(), l1);
+        const fd = V(0, Math.sin(-PAD + a), Math.cos(-PAD + a));
+        const G = E.clone().addScaledVector(fd, l2 + 0.85);
+        G.x = gx * s;
+        tutDirsek(m, q, S, E.clone().add(V(0, -1.2, 0)), G, V(-s, 0, 0), fd);
+        Gs.push(G);
+        if (s > 0) [a0, a1] = [S.clone().addScaledVector(ua, -1), E.clone().addScaledVector(ua, 0.9)];
+      });
+      m.yumruk(1);
+      bakis(m, -8);
+      kuyruk(m, t, 20);
+      sac(m, 4, t);
+      const w = e.pad;
+      yasla2(w, a0, a1, up.clone().negate(), 0.8);
+      w.scale.set(1, a0.distanceTo(a1), 1);
+      w.position.addScaledVector(up, -0.35);
+      bagla3(e.post, a1.clone().addScaledVector(up, -1.2), V(0, e.z0 + 0.1, a1.z + 0.4));
+      if (lever) {
+        IKI.forEach(([q, s], i) => {
+          const l = e.lv[i];
+          const Pv = V(3.9 * s, a1.y + 0.2, a1.z - 0.3);
+          const Hd = V(3.9 * s, Gs[i].y, Gs[i].z);
+          l.cap.position.copy(Pv);
+          bagla3(l.arm, Pv, Hd);
+          bagla3(l.cross, Hd, Gs[i]);
+          bagla3(l.post, V(Pv.x, e.z0 + 0.1, Pv.z), Pv);
+        });
+      } else e.bar.position.copy(Gs[0]).setX(0);
+    }
+  };
+}
+var preacher = padCurl(false);
+var curl_m = padCurl(true);
+function ct2(g, z0, x, z, hp, fz, h = 15.5, nk = 4, n = 13) {
+  const ust = z0 + h;
+  for (const s of [1, -1]) g.add(kutu(0.4, h, 0.5, M.govde, x + s * 1.5, z0 + h / 2, z), sil(0.07, h - 1.2, M.celik, x + s * 0.6, z0 + h / 2, z, "y"));
+  g.add(kutu(3.4, 0.5, 0.7, M.govde, x, ust, z), kutu(4, 0.4, 2.8, M.govde, x, z0 + 0.2, z + 0.5), kutu(2.4, 0.5, 1.4, M.govde, x, ust + 0.5, z));
+  g.add(sil(0.55, 0.3, M.koyu, x, ust - 0.55, z + 0.55));
+  const sk = new Group();
+  for (let i = 0; i < n; i++) (i < nk ? sk : g).add(kutu(2.1, 0.36, 1.1, i % 2 ? M.koyu : M.lastik, x, z0 + 0.9 + (n - 1 - i) * 0.4, z));
+  const kb = tel3();
+  g.add(sk, kb, kutu(1.2, 0.8, 0.5, M.koyu, x, hp, z + fz * 0.9), sil(0.45, 0.3, M.celik, x, hp, z + fz * 0.9, "x"));
+  return { sk, kb, x, z, py: ust - 0.55, top: z0 + 0.9 + (n - 1) * 0.4 + 0.2, p: V(x, hp, z + fz * 0.9), L0: null };
+}
+function halat3(k, c, a) {
+  bagla3(c, a, k.p);
+  const L = a.distanceTo(k.p);
+  k.L0 ??= L;
+  const lift = Math.abs(L - k.L0);
+  k.sk.position.y = lift;
+  bagla3(k.kb, V(k.x, k.py, k.z), V(k.x, k.top + lift, k.z));
+}
+var rope2 = () => ({ c: [0, 1].map(() => boru3(0.1, M.lastik)), j: sil(0.22, 0.5, M.koyu, 0, 0, 0, "y"), kn: [0, 1].map(() => sil(0.3, 0.3, M.koyu, 0, 0, 0, "y")) });
+function ropePoz2(r, J, Gs) {
+  r.j.position.copy(J);
+  Gs.forEach((G, i) => {
+    bagla3(r.c[i], J, G);
+    r.kn[i].position.copy(G);
+  });
+}
+var addRope2 = (g, r) => g.add(r.j, ...r.c, ...r.kn);
+function kurIp(z, hp, fz, h) {
+  return (m) => {
+    const g = new Group();
+    const z0 = m.j.zemin;
+    const k = ct2(g, z0, 0, z, z0 + hp, fz, h);
+    const r = rope2();
+    addRope2(g, r);
+    const cab = tel3();
+    g.add(cab);
+    return { g, k, r, cab, z0 };
+  };
+}
+function kurYan(x, z, hp, fz) {
+  return (m) => {
+    const g = new Group();
+    const z0 = m.j.zemin;
+    const ks = [1, -1].map((s) => ct2(g, z0, x * s, z, z0 + hp, fz));
+    const hd = IKI.map(() => ({ c: tel3(), h: sil(0.2, 1.3, M.celik, 0, 0, 0, "y") }));
+    for (const x2 of hd) g.add(x2.c, x2.h);
+    return { g, ks, hd, z0 };
+  };
+}
+function dur(m, on = 2, gen = 1.7, z = 0.1) {
+  govde(m, on, 0.12, z);
+  ayakta(m, m.kiz ? gen * 0.85 : gen, 10, 0);
+}
+var cable_hammer = {
+  tempo: [1.4, 0.4, 1.9, 0.4],
+  kamera: [1.25, 9.4, 9.2, 3.6, 10.6],
+  kapak: [0.85, 1.25],
+  kur: kurIp(9.6, 1.3, -1),
+  poz(m, d, t, e) {
+    dur(m, -2);
+    m.don("spine02", -1);
+    kurek(m, -4, -4);
+    const a = kar(6, 140, d) * D;
+    const Gs = [];
+    IKI.forEach(([q, s]) => {
+      const S = omuz(m, q);
+      const yon = V(-0.1 * s, -Math.cos(a), Math.sin(a));
+      const { E, p } = elGrip2(m, S, V(0.15 * s, -1, 0.1), yon, 0.9);
+      p.x = (m.kiz ? 1.1 : 1.3) * s;
+      p.z = Math.max(p.z, bacakOnu(m, p.y, S, 0.9));
+      tutDirsek(m, q, S, E, p, V(0.1 * s, 0, -1), yon);
+      Gs.push(p);
+    });
+    m.yumruk(1);
+    bakis(m, 3);
+    const J = Gs[0].clone().add(Gs[1]).multiplyScalar(0.5).add(V(0, -0.15, 1.2));
+    ropePoz2(e.r, J, Gs);
+    halat3(e.k, e.cab, J);
+    kuyruk(m, t, 3);
+    sac(m, 0, t);
+  }
+};
+function oturBacak(m, oy, zh, gen) {
+  const [l1] = [m.h("upperleg01.L").distanceTo(m.h("lowerleg01.L"))];
+  const dz = l1 - 0.35;
+  for (const [q, s] of IKI) m.bacak(q, V(gen * s, ayakY(m), zh + dz + 0.1), V(0.3 * s, 1, 1.2), 14 * s * D);
+}
+var conc_curl = {
+  tempo: [1.3, 0.3, 2, 0.4],
+  kamera: [0.95, 6.2, 7.4, 1.6, 8.6],
+  kapak: [0.9, 1],
+  kur(m) {
+    const e = kurDb2();
+    e.ds[1].visible = false;
+    e.oy = m.h("lowerleg01.L").y + 0.1;
+    e.z0 = m.j.zemin;
+    koltuk(e.g, e.z0, e.oy, -0.3, 3.4, 4.4);
+    return e;
+  },
+  poz(m, d, t, e) {
+    const zh = -0.5;
+    const alcal = m.h("upperleg01.L").y - e.oy - 0.05;
+    const gen = m.kiz ? 3 : 3.4;
+    m.sifirla();
+    govde(m, 40, alcal, zh - m.h("upperleg01.L").z);
+    oturBacak(m, e.oy, zh, gen);
+    const H = m.dp("upperleg01.L");
+    const K = m.dp("lowerleg01.L");
+    const Ef = (S2) => thighPoint(H, K, S2.z - 0.2, m.kiz ? 2 : 2.2, 1.5);
+    const key = "conc" + (m.kiz ? 1 : 0);
+    m.a5 ??= {};
+    m.a5[key] ??= egilKadar(m, Ef, alcal, zh - m.h("upperleg01.L").z, 20, 85);
+    m.sifirla();
+    govde(m, m.a5[key], alcal, zh - m.h("upperleg01.L").z);
+    m.don("spine03", -3);
+    oturBacak(m, e.oy, zh, gen);
+    kurek(m, 0, -2);
+    const E = Ef(omuz(m, ".L"));
+    const HR = m.dp("upperleg01.R");
+    const KR = m.dp("lowerleg01.R");
+    const P = HR.clone().lerp(KR, 0.7).add(V(0, 1.35, 0));
+    m.tut(".R", P, V(-1, 0, 0.1), V(0, 0, 1), V(-0.6, 0.2, -1));
+    const S = omuz(m, ".L");
+    const a = kar(5, 128, d) * D;
+    const yon = V(-0.05, -Math.cos(a), Math.sin(a));
+    const [, l2] = kol2(m);
+    const G = E.clone().addScaledVector(yon.clone().normalize(), l2 + 0.85);
+    const u = curlU(1, yum(Math.min(1, d * 1.6)));
+    tutDirsek(m, ".L", S, E, G, u, yon);
+    dbKoy3(m, e, 0, ".L", u);
+    m.yumruk(1, ".L");
+    m.yumruk(0.2, ".R");
+    bakis(m, -m.a5[key] * 0.45);
+    kuyruk(m, t, 30);
+    sac(m, -m.a5[key] * 0.5, t);
+  }
+};
+function bilekCurl(rev) {
+  return {
+    tempo: [1, 0.3, 1.5, 0.4],
+    kamera: [1, 6, 7.2, 1.8, 8.6],
+    kapak: [0.5, 1],
+    kur(m) {
+      const e = kurDb2();
+      e.oy = m.h("lowerleg01.L").y + 0.1;
+      e.z0 = m.j.zemin;
+      koltuk(e.g, e.z0, e.oy, -0.3, 3.4, 4.4);
+      return e;
+    },
+    poz(m, d, t, e) {
+      const zh = -0.5;
+      const alcal = m.h("upperleg01.L").y - e.oy - 0.05;
+      const [, l2] = kol2(m);
+      m.sifirla();
+      govde(m, 30, alcal, zh - m.h("upperleg01.L").z);
+      oturBacak(m, e.oy, zh, m.kiz ? 1.45 : 1.65);
+      const H = m.dp("upperleg01.L");
+      const K = m.dp("lowerleg01.L");
+      const gx = m.kiz ? 1.35 : 1.6;
+      const Ef = (S) => thighPoint(H, K, S.z - 0.2, gx, 1.15);
+      const key = "wrist" + (m.kiz ? 1 : 0);
+      m.a5 ??= {};
+      m.a5[key] ??= egilKadar(m, Ef, alcal, zh - m.h("upperleg01.L").z, 15, 80);
+      m.sifirla();
+      govde(m, m.a5[key], alcal, zh - m.h("upperleg01.L").z);
+      oturBacak(m, e.oy, zh, m.kiz ? 1.45 : 1.65);
+      m.don("spine03", -4);
+      kurek(m, 0, -2);
+      const E = Ef(omuz(m, ".L"));
+      const W = V(gx, E.y - 0.1, E.z + l2);
+      const th = (rev ? kar(-40, 48, d) : kar(-58, 40, d)) * D;
+      const f = V(0, Math.sin(th), Math.cos(th));
+      IKI.forEach(([q, s], i) => {
+        const u = V((rev ? 1 : -1) * s, 0, 0);
+        const Wq = V(gx * s, W.y, W.z);
+        tutBilek(m, q, Wq, u, f, V(0.5 * s, 0.7, -1));
+        dbKoy3(m, e, i, q, u);
+      });
+      m.yumruk(1);
+      bakis(m, -m.a5[key] * 0.5);
+      kuyruk(m, t, 30);
+      sac(m, -m.a5[key] * 0.5, t);
+    }
+  };
+}
+var wrist_curl = bilekCurl(false);
+var rev_wrist = bilekCurl(true);
+function egil3(m, on, alcal, z, gen = 1.7) {
+  govde(m, on, alcal, z);
+  m.don("spine03", -3);
+  m.don("spine01", -3);
+  for (const [q, s] of IKI) m.bacak(q, V(gen * s, ayakY(m), 0), V(0.2 * s, 0, 1), 8 * s * D);
+}
+function erim3(m) {
+  if (!m.a5erim) {
+    m.sifirla();
+    const S = omuz(m, ".L");
+    m.tut(".L", S.clone().add(V(0, -50, 0)), V(1, 0, 0), V(0, -1, 0), V(0.6, 0.1, -1));
+    m.a5erim = m.dp("wrist.L", m.el(".L").g.clone()).distanceTo(S);
+    m.sifirla();
+  }
+  return m.a5erim;
+}
+function smithKur2(e, m) {
+  const g = e.g;
+  e.rl = IKI.map(() => boru3(0.28, M.celik));
+  e.po = IKI.map(() => kutu(0.8, 0.5, 1.6, M.govde, 0, 0, 0));
+  e.ca = IKI.map(() => kutu(0.9, 1.5, 1.3, M.govde, 0, 0, 0));
+  e.ust = IKI.map(() => kutu(0.8, 0.5, 1.6, M.govde, 0, 0, 0));
+  g.add(...e.rl, ...e.po, ...e.ca, ...e.ust);
+  e.z0 = m.j.zemin;
+}
+function smithPoz(e, p0, p1, bar, ymax = 19) {
+  const u = p1.clone().sub(p0);
+  const k = (y) => p0.clone().addScaledVector(u, (y - p0.y) / (Math.abs(u.y) < 1e-3 ? 1e-3 : u.y));
+  const lo = Math.abs(u.y) < 1e-3 ? V(p0.x, e.z0 + 0.3, p0.z) : k(e.z0 + 0.3);
+  const hi = Math.abs(u.y) < 1e-3 ? V(p0.x, ymax, p0.z) : k(ymax);
+  IKI.forEach(([q, s], i) => {
+    const x = 11.7 * s;
+    const a = lo.clone().setX(x);
+    const b = hi.clone().setX(x);
+    bagla3(e.rl[i], a, b);
+    e.po[i].position.copy(a);
+    e.ust[i].position.copy(b);
+    e.ca[i].position.set(x - 0.3 * s, bar.y, bar.z);
+  });
+}
+function smithOl(base, ek = {}) {
+  return {
+    ...base,
+    ...ek,
+    kur(m) {
+      const e = base.kur(m);
+      smithKur2(e, m);
+      return e;
+    },
+    poz(m, d, t, e) {
+      if (!e.yol) {
+        e.yol = [0, 1].map((x) => {
+          m.sifirla();
+          base.poz(m, x, t, e);
+          return e.bar.position.clone();
+        });
+        m.sifirla();
+      }
+      base.poz(m, d, t, e);
+      smithPoz(e, e.yol[0], e.yol[1], e.bar.position);
+    }
+  };
+}
+var halter2 = (m) => {
+  erim3(m);
+  const g = new Group();
+  const bar = halter();
+  g.add(bar);
+  return { g, bar };
+};
+var pendlay = {
+  tempo: [0.8, 0.3, 1.2, 0.8],
+  kamera: [1.15, 6.6, 7.6, 0.4, 9.6],
+  kapak: [1, 1.15],
+  kur: halter2,
+  poz(m, d, t, e) {
+    const on = 82;
+    const L = erim3(m) * 0.998;
+    const y0 = m.j.zemin + 2.3;
+    m.sifirla();
+    egil3(m, on, 1.5, -1.6);
+    const da = omuz(m, ".L").y - (y0 + L);
+    m.sifirla();
+    egil3(m, on, 1.5 + da, -1.6);
+    kurek(m, kar(0, -3, d), kar(6, -12, d));
+    const S = omuz(m, ".L");
+    const gx = m.kiz ? 2.05 : 2.6;
+    const hedef = m.tasi("spine04", 0, 3.6, m.kiz ? 2.1 : 2.2);
+    const dd = yum(d);
+    const z = Math.max(S.z + 0.1, bacakOnu(m, y0, S, 1));
+    const p = V(0, kar(Math.min(y0, S.y - L), hedef.y, dd), kar(z, hedef.z + 0.1, dd));
+    for (const [q, s] of IKI) m.tut(q, V(gx * s, p.y, p.z), V(s, 0, 0), V(0, -1, 0), V(0.55 * s, kar(0.1, 0.6, d), -1));
+    m.yumruk(1);
+    bakis(m, -on * 0.45);
+    e.bar.position.copy(p);
+    kuyruk(m, t, -on * 0.5);
+    sac(m, -on * 0.75, t);
+  }
+};
+var smith_row = smithOl(hareket_a2_default.bb_row, { kamera: [1.05, 7.4, 9.2, 0.4, 12.4] });
+var row_otur_m = { ...hareket_a3_default.row_m };
+var seal_row = {
+  tempo: [1.1, 0.4, 1.6, 0.4],
+  kamera: [1.35, 7.2, 8.6, 0.8, 11],
+  kapak: [1, 1.35],
+  kur(m) {
+    erim3(m);
+    const g = new Group();
+    const z0 = m.j.zemin;
+    const top = z0 + 8.6;
+    g.add(dolgu3(2.8, 0.7, 11.8, 0, top - 0.35, -0.2));
+    for (const z of [-4.8, 4.4]) g.add(kutu(0.5, top - 0.7 - z0, 0.5, M.govde, 0, (top - 0.7 + z0) / 2, z), kutu(3.2, 0.3, 0.6, M.govde, 0, z0 + 0.15, z));
+    g.add(kutu(0.5, 0.3, 9.6, M.govde, 0, top - 0.85, -0.2));
+    const bar = halter();
+    g.add(bar);
+    return { g, bar, top };
+  },
+  poz(m, d, t, e) {
+    m.don("root", 90);
+    m.k.root.position.set(0, e.top + (m.kiz ? 1.05 : 1.2), -3.8);
+    m.don("spine03", -4);
+    m.don("spine01", -4);
+    kurek(m, kar(0, -3, d), kar(8, -14, d));
+    const S = omuz(m, ".L");
+    const L = erim3(m) * 0.998;
+    const gx = m.kiz ? 2.45 : 3;
+    const y0 = S.y - L;
+    const y1 = e.top - 1;
+    const p = V(0, kar(y0, y1, d), S.z + 0.15);
+    for (const [q, s] of IKI) m.tut(q, V(gx * s, p.y, p.z), V(s, 0, 0), V(0, -1, 0), V(0.5 * s, kar(-0.2, 1, d), -0.7));
+    m.yumruk(1);
+    bakis(m, -32);
+    e.bar.position.copy(p);
+    kuyruk(m, t, -20);
+    sac(m, -40, t);
+  }
+};
+var tbar_m = {
+  tempo: [1.1, 0.4, 1.6, 0.4],
+  kamera: [1.2, 6.6, 8, 3.4, 10.4],
+  kapak: [1, 1.2],
+  kur(m) {
+    const g = new Group();
+    const z0 = m.j.zemin;
+    const pad = dolgu3(3.6, 1, 0.9);
+    const post = boru3(0.4, M.govde);
+    const bar = boru3(0.16);
+    const plates = new Group();
+    plates.add(plaka(1.7, 0.5, M.lastik, 0), plaka(1.7, 0.5, M.mavi, 0.62));
+    const cross = kutu(2.3, 0.2, 0.2, M.celik, 0, 0, 0);
+    const pivot = sil(0.5, 3.2, M.koyu, 0, z0 + 0.9, 13.2, "x");
+    g.add(pad, post, bar, plates, cross, pivot, kutu(5, 0.35, 5.5, M.govde, 0, z0 + 0.18, -0.2), kutu(1, 1, 3, M.govde, 0, z0 + 0.5, 12.6));
+    return { g, pad, post, bar, plates, cross, z0 };
+  },
+  poz(m, d, t, e) {
+    const on = 50;
+    govde(m, on, 0.9, -1);
+    m.don("spine03", -3);
+    for (const [q, s] of IKI) m.bacak(q, V(1.7 * s, ayakY(m), -1.2), V(0.2 * s, 0, 1), 10 * s * D);
+    kurek(m, kar(0, -3, d), kar(8, -14, d));
+    const S = omuz(m, ".L");
+    const L = erim3(m);
+    const c0 = m.tasi("spine01", 0, 3, 1.9);
+    const c1 = m.tasi("spine01", 0, 6.2, 1.9);
+    const nf = c1.clone().sub(c0).normalize();
+    const nrm = V(0, nf.z, -nf.y).multiplyScalar(-1);
+    yasla2(e.pad, c0, c1, nrm, 0.9);
+    e.pad.scale.set(1, c0.distanceTo(c1) * 1, 1);
+    const pc = e.pad.position.clone();
+    bagla3(e.post, pc.clone().add(V(0, -0.8, 0.2)), V(0, e.z0 + 0.3, pc.z + 1.6));
+    const gx = m.kiz ? 0.95 : 1.1;
+    const y0 = S.y - Math.sqrt(Math.max(1, (L * 0.99) ** 2 - gx * gx - 0.3));
+    const p = V(0, kar(y0, S.y - 1.5, yum(d)), kar(S.z + 0.35, S.z - 0.5, yum(d)));
+    for (const [q, s] of IKI) m.tut(q, V(gx * s, p.y, p.z), V(0.05 * s, 0, -1), V(0, -1, 0), V(0.9 * s, kar(0, 0.4, d), -1));
+    m.yumruk(1);
+    bakis(m, -on * 0.5);
+    const Pv = V(0, e.z0 + 0.9, 13.2);
+    const dir = p.clone().sub(Pv).normalize();
+    bagla3(e.bar, Pv, p.clone().addScaledVector(dir, 0.7));
+    e.plates.position.copy(Pv).addScaledVector(dir, 3.2);
+    e.plates.quaternion.setFromUnitVectors(V(1, 0, 0), dir);
+    e.cross.position.copy(p);
+    kuyruk(m, t, 20);
+    sac(m, -20, t);
+  }
+};
+function barBoy(m, S, gx, ek = 0.95) {
+  const L = erim3(m) * 0.998;
+  const y0 = S.y - Math.sqrt(Math.max(1, L * L - (gx - S.x) ** 2));
+  const z = bacakOnu(m, y0, S, ek);
+  const y = S.y - Math.sqrt(Math.max(1, L * L - (gx - S.x) ** 2 - (z - S.z) ** 2));
+  return V(0, y, z);
+}
+var smith_shrug = smithOl(
+  {
+    tempo: [0.9, 0.5, 1.5, 0.35],
+    kamera: [1, 9.2, 9, 0.4, 12.4],
+    kapak: [1, 1],
+    kur: halter2,
+    poz(m, d, t, e) {
+      govde(m, 1, 0.12, 0.05);
+      ayakta(m, m.kiz ? 1.5 : 1.85, 10, 0);
+      kurek(m, kar(-4, 22, d), 0);
+      const S = omuz(m, ".L");
+      const gx = m.kiz ? 2.05 : 2.6;
+      const p = barBoy(m, S, gx, 0.95);
+      for (const [q, s] of IKI) m.tut(q, V(gx * s, p.y, p.z), V(s, 0, 0), V(0, -1, 0), V(0.6 * s, 0, -1));
+      m.yumruk(1);
+      bakis(m, 0);
+      e.bar.position.copy(p);
+      kuyruk(m, t);
+      sac(m, 0, t);
+    }
+  },
+  { kamera: [1, 9.2, 9, 0.4, 12.4] }
+);
+var cable_shrug = {
+  tempo: [0.9, 0.5, 1.5, 0.35],
+  kamera: [0.5, 9.2, 9.2, 0.4, 11.4],
+  kapak: [1, 0.5],
+  kur: kurYan(9.2, 0, 1.3, 1),
+  poz(m, d, t, e) {
+    govde(m, 1, 0.12, 0.05);
+    ayakta(m, m.kiz ? 1.5 : 1.85, 10, 0);
+    kurek(m, kar(-4, 22, d), 0);
+    const L = boy(m) * 0.985 + 0.85;
+    IKI.forEach(([q, s], i) => {
+      const S = omuz(m, q);
+      const G = S.clone().add(V(0.45 * s, -L, 0.15));
+      m.tut(q, G, V(0, 0, -1), V(0, -1, 0), V(0.6 * s, 0, -1));
+      e.hd[i].h.position.copy(G);
+      e.hd[i].h.rotation.x = Math.PI / 2;
+      halat3(e.ks[i], e.hd[i].c, G.clone().add(V(0, 0.2, 0.7)));
+    });
+    m.yumruk(1);
+    bakis(m, 0);
+    kuyruk(m, t);
+    sac(m, 0, t);
+  }
+};
+var ohp_bb = {
+  tempo: [1.5, 0.35, 1.5, 0.45],
+  kamera: [0.9, 10.2, 10.6, 0.6, 11.6],
+  kapak: [0.6, 1],
+  kur: halter2,
+  poz(m, d, t, e) {
+    govde(m, -2 - 3 * Math.sin(Math.PI * Math.min(1, d * 1.3)), 0.1, 0.05);
+    ayakta(m, m.kiz ? 1.5 : 1.85, 10, 0);
+    kurek(m, kar(0, 15, yum(d)), 0);
+    const S = omuz(m, ".L");
+    const L = erim3(m) * 0.998;
+    const gx = m.kiz ? 2.2 : 2.75;
+    const yT = S.y + Math.sqrt(Math.max(1, L * L - (gx - S.x) ** 2));
+    const dz = yum(Math.max(0, (d - 0.4) / 0.6));
+    const p = V(0, kar(S.y + 0.55, yT, d), kar(S.z + 1.25, 0.15, dz));
+    for (const [q, s] of IKI) m.tut(q, V(gx * s, p.y, p.z), V(s, 0, 0), V(0, 1, 0.1), V(0.5 * s, kar(-1, -0.4, d), kar(0.4, -1, dz)));
+    m.yumruk(1);
+    bakis(m, -20 * Math.sin(Math.PI * Math.min(1, d * 1.5)));
+    e.bar.position.copy(p);
+    kuyruk(m, t, 6);
+    sac(m, 3, t);
+  }
+};
+var smith_ohp = {
+  tempo: [1.5, 0.35, 1.5, 0.45],
+  kamera: [0.9, 6.6, 9.4, 0.8, 12.4],
+  kapak: [0.6, 1],
+  kur(m) {
+    const e = halter2(m);
+    smithKur2(e, m);
+    e.oy = m.h("lowerleg01.L").y + 0.1;
+    e.z0 = m.j.zemin;
+    koltuk(e.g, e.z0, e.oy, -0.3, 3.2, 3.8);
+    e.sirt = dolgu3(3.4, 1, 0.8);
+    e.dik = boru3(0.3, M.govde);
+    e.g.add(e.sirt, e.dik);
+    return e;
+  },
+  poz(m, d, t, e) {
+    otur(m, -8, e.oy, -0.3);
+    kurek(m, kar(0, 14, yum(d)), 0);
+    const S = omuz(m, ".L");
+    const L = erim3(m) * 0.998;
+    const gx = m.kiz ? 2.45 : 3;
+    const yT = S.y + Math.sqrt(Math.max(1, L * L - (gx - S.x) ** 2 - 4));
+    const z = S.z + 2;
+    const p = V(0, kar(S.y + 0.6, yT, d), z);
+    for (const [q, s] of IKI) m.tut(q, V(gx * s, p.y, p.z), V(s, 0, 0), V(0, 1, 0.1), V(0.5 * s, -1, kar(0.4, -0.6, d)));
+    m.yumruk(1);
+    bakis(m, -14 * Math.sin(Math.PI * Math.min(1, d * 1.4)));
+    e.bar.position.copy(p);
+    kuyruk(m, t, 30);
+    sac(m, 4, t);
+    const a = m.tasi("root", 0, 0.2, -1.9);
+    const b = m.tasi("spine01", 0, 6.6, -1.5);
+    yasla2(e.sirt, a, b, V(0, 0, -1), 0.8);
+    e.sirt.scale.set(1, a.distanceTo(b), 1);
+    bagla3(e.dik, a.clone().add(V(0, -0.6, -1.1)), V(0, e.z0 + 0.1, a.z - 1.5));
+    smithPoz(e, V(0, 0, z), V(0, 1, z), p, 18);
+  }
+};
+var arnold = {
+  tempo: [1.6, 0.35, 1.6, 0.45],
+  kamera: [0.7, 10.2, 10, 0.6, 10.6],
+  kapak: [0.5, 0.8],
+  kur: kurDb2,
+  poz(m, d, t, e) {
+    govde(m, -2, 0.1, 0.05);
+    ayakta(m, m.kiz ? 1.5 : 1.85, 10, 0);
+    kurek(m, kar(0, 15, d), 0);
+    const L = boy(m);
+    const th = yum(Math.min(1, d * 1.5)) * Math.PI;
+    IKI.forEach(([q, s], i) => {
+      const S = omuz(m, q);
+      const p = V(S.x + kar(0.6, 0.55, yum(d)) * s, S.y + kar(1.1, L + 0.6, d), S.z + kar(1.7, 0.1, d));
+      const u = V(-s * Math.cos(th), 0, -Math.sin(th) + 0.1 * Math.sin(th) * 0).normalize();
+      m.tut(q, p, u, V(0.03 * s, 1, 0), V(kar(0.3, 0.9, d) * s, -1, kar(1, 0.25, d)));
+      dbKoy3(m, e, i, q, u);
+    });
+    m.yumruk(1);
+    bakis(m, -3);
+    kuyruk(m, t);
+    sac(m, 0, t);
+  }
+};
+function mineKur(zp, x = 0) {
+  return (m) => {
+    erim3(m);
+    const g = new Group();
+    const z0 = m.j.zemin;
+    const bar = boru3(0.16);
+    const plates = new Group();
+    plates.add(plaka(1.6, 0.5, M.lastik, 0), plaka(1.6, 0.5, M.mavi, 0.62));
+    g.add(bar, plates, sil(0.45, 1.6, M.koyu, x, z0 + 0.6, zp, "x"), kutu(1.2, 0.8, 1.6, M.govde, x, z0 + 0.4, zp + 0.3));
+    return { g, bar, plates, z0, Pv: V(x, z0 + 0.6, zp) };
+  };
+}
+function minePoz(e, p, beyond = 0.6, plat = 1.6) {
+  const dir = p.clone().sub(e.Pv).normalize();
+  bagla3(e.bar, e.Pv, p.clone().addScaledVector(dir, beyond));
+  e.plates.position.copy(p).addScaledVector(dir, -plat);
+  e.plates.quaternion.setFromUnitVectors(V(1, 0, 0), dir);
+  return dir;
+}
+function kalcaEl(m, q, s) {
+  const H = m.dp("upperleg01" + q);
+  m.tut(q, H.clone().add(V(1.3 * s, 1.3, 0.1)), V(0, 0, 1), V(0, -1, 0.3), V(1 * s, 0.3, -1));
+}
+function ayrik(m, on, alcal, hz, zf = 1.6, zb = -1.5, gx = 1.4) {
+  govde(m, on, alcal, hz);
+  m.bacak(".L", V(gx, ayakY(m), zf), V(0.15, 1, 0.5), 8 * D);
+  m.bacak(".R", V(-gx, ayakY(m), zb), V(-0.15, 1, 0.5), -8 * D);
+}
+var landmine_press = {
+  tempo: [1.3, 0.3, 1.7, 0.4],
+  kamera: [0.95, 10, 10.2, 3.6, 11.2],
+  kapak: [0.7, 1],
+  kur: mineKur(15.5),
+  poz(m, d, t, e) {
+    ayrik(m, 6, 0.3, 0, 1.8, -1.6);
+    m.don("spine02", -3);
+    kurek(m, kar(0, 12, d), 0);
+    const S = omuz(m, ".L");
+    const L = erim3(m) * 0.99;
+    const up = 52 * D;
+    const top = S.clone().add(V(0.3, 0, 0)).addScaledVector(V(0, Math.sin(up), Math.cos(up)), L);
+    const bot = S.clone().add(V(0.5, 0.2, 1.3));
+    const p = bot.clone().lerp(top, yum(d));
+    const dir = minePoz(e, p, 0.5, 1.5);
+    m.tut(".L", p, dir.clone().multiplyScalar(-1), V(0, 1, 0.2), V(0.9, kar(-1, -0.2, d), -0.6));
+    kalcaEl(m, ".R", -1);
+    m.yumruk(1);
+    bakis(m, -8);
+    kuyruk(m, t, 6);
+    sac(m, 3, t);
+  }
+};
+var meadows_row = {
+  tempo: [1, 0.3, 1.7, 0.4],
+  kamera: [0.85, 7, 9.2, 2.6, 13.4],
+  kapak: [1, 0.9],
+  kur: mineKur(0, 16.5),
+  poz(m, d, t, e) {
+    const on = 52;
+    egil3(m, on, 0.7, -1.2, 1.9);
+    kurek(m, kar(0, -3, d), kar(6, -12, d));
+    const S = omuz(m, ".L");
+    const L = erim3(m) * 0.99;
+    const gx = S.x + 0.4;
+    const y0 = S.y - Math.sqrt(Math.max(1, L * L - (gx - S.x) ** 2));
+    const hip = m.tasi("root", 0, 0.6, 0);
+    const p = V(gx + 0.5, kar(y0 + 0.2, hip.y + 2, yum(d)), kar(S.z + 0.4, S.z - 0.7, yum(d)));
+    e.Pv.z = p.z;
+    const dir = minePoz(e, p, 0.4, 1.5);
+    m.tut(".L", p, V(1, 0, 0), V(0, -1, 0), V(0.5, kar(0, 0.8, d), -1));
+    const HR = m.dp("upperleg01.R");
+    m.tut(".R", HR.clone().add(V(-0.9, 1.9, 1.7)), V(0, 0, 1), V(0, -1, 0.3), V(-0.8, 0.3, -1));
+    m.yumruk(1);
+    bakis(m, -on * 0.4);
+    kuyruk(m, t, -on * 0.5);
+    sac(m, -on * 0.7, t);
+  }
+};
+function uprightRow(kablo) {
+  return {
+    tempo: [1.1, 0.35, 1.7, 0.4],
+    kamera: [kablo ? 1 : 0.6, 9.6, 9, 1.6, 10.4],
+    kapak: [1, 0.6],
+    kur(m) {
+      if (!kablo) return ezBar(m);
+      const g = new Group();
+      const z0 = m.j.zemin;
+      const k = ct2(g, z0, 0, 9.6, z0 + 1.3, -1);
+      const bar = new Group();
+      bar.add(sil(0.13, 3.2, M.celik, 0, 0, 0), sil(0.19, 1, M.lastik, 0.9, 0, 0), sil(0.19, 1, M.lastik, -0.9, 0, 0));
+      const cab = tel3();
+      g.add(bar, cab);
+      return { g, k, bar, cab, z0 };
+    },
+    poz(m, d, t, e) {
+      govde(m, 1, 0.12, 0.05);
+      ayakta(m, m.kiz ? 1.5 : 1.85, 10, 0);
+      kurek(m, kar(-3, 10, d), 0);
+      const S = omuz(m, ".L");
+      const gx = m.kiz ? 1.05 : 1.25;
+      const p0 = barBoy(m, S, gx, 0.9);
+      const hedef = m.tasi("spine01", 0, 4.5, 2.35);
+      const dd = yum(d);
+      const p = V(0, kar(p0.y, hedef.y, dd), kar(p0.z, hedef.z, dd));
+      for (const [q, s] of IKI) m.tut(q, V(gx * s, p.y, p.z), V(s, 0, 0), V(0, -1, 0.1), V(kar(0.7, 1.3, d) * s, kar(0, 2.2, d), -0.2));
+      m.yumruk(1);
+      bakis(m, 0);
+      e.bar.position.copy(p);
+      if (kablo) halat3(e.k, e.cab, p.clone().add(V(0, 0, 0.25)));
+      kuyruk(m, t);
+      sac(m, 0, t);
+    }
+  };
+}
+var upright_row = uprightRow(false);
+var cable_upright = uprightRow(true);
+function kurTek(x, z, hp, fz) {
+  return (m) => {
+    const g = new Group();
+    const z0 = m.j.zemin;
+    const k = ct2(g, z0, x, z, z0 + hp, fz);
+    const h = sil(0.2, 1.3, M.celik, 0, 0, 0, "y");
+    const c = tel3();
+    g.add(h, c);
+    return { g, k, h, c, z0 };
+  };
+}
+var yDir = (s, a) => V(s * 0.5 * Math.sin(a), -Math.cos(a), 0.9 * Math.sin(a)).normalize();
+var cable_lateral = {
+  tempo: [1.1, 0.3, 1.8, 0.4],
+  kamera: [0.45, 9.4, 9.2, 0.4, 11.4],
+  kapak: [0.9, 0.45],
+  kur: kurTek(-9.2, 0, 1.3, 1),
+  poz(m, d, t, e) {
+    dur(m, 3, 1.6, 0.15);
+    kurek(m, kar(-5, 9, Math.max(0, (d - 0.3) / 0.7)));
+    const S = omuz(m, ".L");
+    const L = boy(m) * 0.975 + 0.9;
+    const a = kar(5, 84, d) * D;
+    const b = 22 * D;
+    const yon = V(Math.sin(a) * Math.cos(b) - 0.25 * (1 - d), -Math.cos(a), Math.sin(a) * Math.sin(b)).normalize();
+    const G = S.clone().addScaledVector(yon, L);
+    G.z = Math.max(G.z, bacakOnu(m, G.y, S, 0.9));
+    m.tut(".L", G, V(0, -1, 0), yon, V(0.3, -1, 0.2));
+    kalcaEl(m, ".R", -1);
+    m.yumruk(1);
+    e.h.position.copy(G);
+    halat3(e.k, e.c, G.clone().add(V(0, 0.4, 0)));
+    bakis(m, -2);
+    kuyruk(m, t);
+    sac(m, 0, t);
+  }
+};
+var cable_front = {
+  tempo: [1.1, 0.25, 1.9, 0.35],
+  kamera: [0.55, 9.2, 9.2, 0.4, 9.4],
+  kapak: [0.9, 0.7],
+  kur(m) {
+    const g = new Group();
+    const z0 = m.j.zemin;
+    const k = ct2(g, z0, 0, -6.4, z0 + 1.6, 1);
+    const bar = new Group();
+    bar.add(sil(0.13, 3.4, M.celik, 0, 0, 0), sil(0.19, 1, M.lastik, 1, 0, 0), sil(0.19, 1, M.lastik, -1, 0, 0));
+    const cab = tel3();
+    g.add(bar, cab);
+    return { g, k, bar, cab, z0 };
+  },
+  poz(m, d, t, e) {
+    dur(m, 3, 1.7, 0.15);
+    kurek(m, kar(-4, 2, d));
+    const a = kar(8, 94, d) * D;
+    const L = boy(m) * 0.975 + 0.9;
+    const gx = m.kiz ? 1.2 : 1.35;
+    let G = null;
+    IKI.forEach(([q, s]) => {
+      const S = omuz(m, q);
+      const yon = V((gx - S.x * s) * s * 0.06, -Math.cos(a), Math.sin(a)).normalize();
+      const P = S.clone().addScaledVector(yon, L);
+      P.x = gx * s;
+      P.z = Math.max(P.z, bacakOnu(m, P.y, S, 0.95));
+      m.tut(q, P, V(s, 0, 0), yon, V(0.3 * s, -Math.sin(a), -Math.cos(a)));
+      G = P;
+    });
+    m.yumruk(1);
+    bakis(m, -2);
+    e.bar.position.set(0, G.y, G.z);
+    halat3(e.k, e.cab, V(0, G.y - 0.1, G.z - 0.15));
+    kuyruk(m, t);
+    sac(m, 0, t);
+  }
+};
+var cable_ters_fly = {
+  tempo: [1.3, 0.4, 1.8, 0.4],
+  kamera: [2.5, 9.4, 9.2, 0.4, 12.6],
+  kapak: [1, 2.5],
+  kur: kurYan(4.8, 9.4, 13.4, -1),
+  poz(m, d, t, e) {
+    dur(m, 8, 1.7, -0.1);
+    kurek(m, 0, kar(6, -10, d));
+    const L = boy(m) * 0.95 + 0.9;
+    const ph = kar(-14, 86, d) * D;
+    IKI.forEach(([q, s], i) => {
+      const S = omuz(m, q);
+      const dir = V(s * Math.sin(ph), 0, Math.cos(ph));
+      const G = S.clone().addScaledVector(dir, L);
+      G.y -= 0.3;
+      m.tut(q, G, V(0, -1, 0), dir, V(0.4 * s, -0.5, -1));
+      e.hd[i].h.position.copy(G);
+      halat3(e.ks[1 - i], e.hd[i].c, G.clone().add(V(0, 0.65, 0)));
+    });
+    m.yumruk(1);
+    bakis(m, -8);
+    kuyruk(m, t, 6);
+    sac(m, -8, t);
+  }
+};
+var cable_y = {
+  tempo: [1.3, 0.35, 1.9, 0.4],
+  kamera: [0.5, 10, 10.4, 0.8, 11.6],
+  kapak: [0.9, 0.5],
+  kur: kurYan(9.2, 0, 1.3, 1),
+  poz(m, d, t, e) {
+    dur(m, 2, 1.6, 0.1);
+    kurek(m, kar(-4, 14, d), 0);
+    const a = kar(8, 148, d) * D;
+    const L = boy(m) * 0.97 + 0.9;
+    IKI.forEach(([q, s], i) => {
+      const S = omuz(m, q);
+      const yon = yDir(s, a);
+      const G = S.clone().addScaledVector(yon, L);
+      G.z = Math.max(G.z, bacakOnu(m, G.y, S, 0.9));
+      const u = V(0, -Math.sin(a), -Math.cos(a));
+      m.tut(q, G, u, yon, V(0.4 * s, -Math.sin(a) * 0.4, -1));
+      e.hd[i].h.position.copy(G);
+      e.hd[i].h.quaternion.setFromUnitVectors(V(0, 1, 0), V(s * 0, 0, 1).add(V(0, 0.2, 0)).normalize());
+      halat3(e.ks[i], e.hd[i].c, G.clone().add(V(0, 0.2, 0.2)));
+    });
+    m.yumruk(1);
+    bakis(m, -4 - 10 * d);
+    kuyruk(m, t);
+    sac(m, 0, t);
+  }
+};
+var ext_rot = {
+  tempo: [1.2, 0.4, 1.8, 0.4],
+  kamera: [0.2, 9.4, 9, 0.4, 11.4],
+  kapak: [1, 0.2],
+  kur: kurTek(-9.2, 0, 11.3, 1),
+  poz(m, d, t, e) {
+    dur(m, 1, 1.6, 0.1);
+    kurek(m, -3, -3);
+    const S = omuz(m, ".L");
+    const [l1, l2] = kol2(m);
+    const E = S.clone().add(V(0.35, -l1 * 0.985, 0.25));
+    const psi = kar(76, -28, d) * D;
+    const fd = V(-Math.sin(psi), 0, Math.cos(psi));
+    const G = E.clone().addScaledVector(fd, l2 + 0.8);
+    tutDirsek(m, ".L", S, E, G, V(0, -1, 0), fd);
+    kalcaEl(m, ".R", -1);
+    m.yumruk(1);
+    e.h.position.copy(G);
+    e.h.rotation.set(0, 0, 0);
+    halat3(e.k, e.c, G.clone().add(V(0, 0, 0)));
+    bakis(m, 0);
+    kuyruk(m, t);
+    sac(m, 0, t);
+  }
+};
+var lat_m = {
+  tempo: [1.3, 0.4, 1.8, 0.4],
+  kamera: [0.45, 6.4, 7.6, 0.4, 10.8],
+  kapak: [1, 0.45],
+  kur(m) {
+    const g = new Group();
+    const z0 = m.j.zemin;
+    const oy = m.h("lowerleg01.L").y + 0.1;
+    koltuk(g, z0, oy, -0.3, 3, 3.6);
+    const sirt4 = dolgu3(3.6, 8.4, 0.8, 0, oy + 4.6, -2.6);
+    g.add(sirt4, kutu(0.5, 8.8, 0.5, M.govde, 0, oy + 4.4, -3.4), kutu(3.2, 0.3, 0.6, M.govde, 0, z0 + 0.15, -3.4));
+    const lv = IKI.map(() => ({ arm: boru3(0.3, M.govde), cap: sil(0.55, 0.9, M.koyu, 0, 0, 0, "z"), pad: boru3(0.45, M.koyu), gr: boru3(0.17, M.celik), post: boru3(0.4, M.koyu) }));
+    for (const l of lv) g.add(...Object.values(l));
+    return { g, lv, oy, z0 };
+  },
+  poz(m, d, t, e) {
+    otur(m, 0, e.oy, -0.3);
+    kurek(m, kar(-3, 8, d), 0);
+    const S = omuz(m, ".L");
+    const [l1, l2] = kol2(m);
+    const a = kar(12, 84, d) * D;
+    IKI.forEach(([q, s], i) => {
+      const Sq = omuz(m, q);
+      const E = Sq.clone().add(V(Math.sin(a) * l1 * s, -Math.cos(a) * l1, 0.1));
+      const G = V(E.x - 0.3 * s * 0 + 0.5 * s * 0, E.y + 0.1, E.z + l2 + 0.55);
+      G.x = E.x * 0.7 + Sq.x * 0.3;
+      tutDirsek(m, q, Sq, E, G, V(0, -1, 0), V(0, 0, 1));
+      const l = e.lv[i];
+      const P = V((S.x + 3.6) * s, S.y + 0.2, S.z - 0.2);
+      const Eo = V(E.x + 1 * s, E.y, E.z + 0.2);
+      l.cap.position.copy(P);
+      bagla3(l.arm, P, Eo);
+      bagla3(l.pad, Eo, V(Eo.x, Eo.y, G.z));
+      bagla3(l.gr, G.clone().add(V(0, -0.7, 0)), G.clone().add(V(0, 0.7, 0)));
+      bagla3(l.post, V(P.x, e.z0 + 0.1, P.z), P);
+    });
+    m.yumruk(1);
+    bakis(m, 0);
+    kuyruk(m, t, 30);
+    sac(m, 3, t);
+  }
+};
+var y_raise = {
+  tempo: [1.4, 0.4, 1.9, 0.4],
+  kamera: [1.2, 5.6, 8.4, -1.4, 11],
+  kapak: [0.9, 1.2],
+  kur(m) {
+    const e = kurDb2();
+    e.z0 = m.j.zemin;
+    e.pad = dolgu3(3, 1, 0.9);
+    e.ped = boru3(0.4, M.govde);
+    e.ayak = boru3(0.3, M.govde);
+    e.g.add(e.pad, e.ped, e.ayak);
+    return e;
+  },
+  poz(m, d, t, e) {
+    const on = 38;
+    const z0 = e.z0;
+    const hy = z0 + 6.4;
+    govde(m, on, m.h("upperleg01.L").y - hy, -3.2 - m.h("upperleg01.L").z);
+    m.don("spine03", -2);
+    const [l1, l2] = [m.h("upperleg01.L").distanceTo(m.h("lowerleg01.L")), m.h("lowerleg01.L").distanceTo(m.h("foot.L"))];
+    const az = -3.2 - Math.sqrt(Math.max(0.5, ((l1 + l2) * 0.985) ** 2 - (hy - z0 - 1.2) ** 2));
+    for (const [q, s] of IKI) {
+      m.bacak(q, V(1.4 * s, z0 + 1.2, az), V(0.1 * s, 0, 1), 0);
+      m.dunyaKoy("foot" + q, new Quaternion().setFromAxisAngle(V(1, 0, 0), 62 * D));
+      m.don("toe1-1" + q, -48);
+    }
+    kurek(m, kar(-4, 8, d), kar(6, -8, d));
+    const f = V(0, -Math.sin(on * D), Math.cos(on * D));
+    const c0 = m.tasi("spine04", 0, 2, -0.3).addScaledVector(f, 1.7);
+    const c1 = m.tasi("spine01", 0, 5.9, -0.3).addScaledVector(f, 1.5);
+    yasla2(e.pad, c0, c1, f, 0.9);
+    e.pad.scale.set(1, c0.distanceTo(c1), 1);
+    bagla3(e.ped, e.pad.position.clone().add(V(0, -0.5, 0.3)), V(0, z0 + 0.1, e.pad.position.z + 0.4));
+    e.ayak.visible = false;
+    const L = boy(m) * 0.97 + 0.85;
+    const a = kar(6, 140, d) * D;
+    IKI.forEach(([q, s], i) => {
+      const S = omuz(m, q);
+      const yon = yDir(s, a);
+      const G = S.clone().addScaledVector(yon, L);
+      const u = V(0, -Math.sin(a), -Math.cos(a));
+      m.tut(q, G, u, yon, V(0.4 * s, -0.3, -1));
+      dbKoy3(m, e, i, q, u);
+    });
+    m.yumruk(1);
+    bakis(m, -on * 0.5);
+    kuyruk(m, t, -20);
+    sac(m, -40, t);
+  }
+};
+var pullover_m = {
+  tempo: [1.6, 0.4, 1.9, 0.3],
+  kamera: [0.9, 7, 8.4, 0.6, 10.2],
+  kapak: [1, 0.9],
+  kur(m) {
+    const g = new Group();
+    const z0 = m.j.zemin;
+    const oy = m.h("lowerleg01.L").y + 0.1;
+    koltuk(g, z0, oy, -0.3, 3, 3.6);
+    const sirt4 = dolgu3(3.4, 1, 0.8);
+    const dik = boru3(0.3, M.govde);
+    const lv = IKI.map(() => ({ arm: boru3(0.3, M.govde), cap: sil(0.55, 0.9, M.koyu, 0, 0, 0, "x"), cross: boru3(0.17, M.celik), post: boru3(0.4, M.koyu) }));
+    g.add(sirt4, dik);
+    for (const l of lv) g.add(...Object.values(l));
+    return { g, sirt: sirt4, dik, lv, oy, z0 };
+  },
+  poz(m, d, t, e) {
+    otur(m, -14, e.oy, -0.3);
+    kurek(m, kar(8, -4, d), kar(-4, 4, d));
+    const S = omuz(m, ".L");
+    const L = boy(m) * 0.975 + 0.9;
+    const w = kar(128, -38, yum(d)) * D;
+    const dir = V(0, Math.sin(w), Math.cos(w));
+    const Gs = [];
+    IKI.forEach(([q, s], i) => {
+      const Sq = omuz(m, q);
+      const G = Sq.clone().addScaledVector(dir, L);
+      G.x = 1.5 * s;
+      const u = V(0, -Math.cos(w), Math.sin(w));
+      m.tut(q, G, u, dir, V(0.6 * s, -0.4, -0.3));
+      Gs.push(G);
+    });
+    m.yumruk(1);
+    bakis(m, 6);
+    kuyruk(m, t, 30);
+    sac(m, 4, t);
+    const a = m.tasi("root", 0, 0.2, -1.9);
+    const b = m.tasi("spine01", 0, 6.4, -1.6);
+    yasla2(e.sirt, a, b, V(0, 0, -1), 0.8);
+    e.sirt.scale.set(1, a.distanceTo(b), 1);
+    bagla3(e.dik, a.clone().add(V(0, -0.6, -1.1)), V(0, e.z0 + 0.1, a.z - 1.6));
+    IKI.forEach(([q, s], i) => {
+      const l = e.lv[i];
+      const P = V(4.1 * s, S.y + 0.4, S.z - 0.9);
+      const Hd = V(4.1 * s, Gs[i].y, Gs[i].z);
+      l.cap.position.copy(P);
+      bagla3(l.arm, P, Hd);
+      bagla3(l.cross, Hd, Gs[i]);
+      bagla3(l.post, V(P.x, e.z0 + 0.1, P.z), P);
+    });
+  }
+};
+var A3 = { ez_curl, incline_curl, preacher, curl_m, cable_hammer, conc_curl, wrist_curl, rev_wrist, pendlay, smith_row, row_otur_m, seal_row, tbar_m, smith_shrug, cable_shrug, ohp_bb, smith_ohp, arnold, landmine_press, meadows_row, upright_row, cable_upright, cable_lateral, cable_front, cable_ters_fly, cable_y, ext_rot, lat_m, y_raise, pullover_m };
+var hareket_a5_default = A3;
+
+// src/hareket-a6.js
+var AX2 = V(1, 0, 0);
+var ZEM3 = (m) => m.j.zemin;
+var kol3 = (m) => [m.h("lowerarm01.L").distanceTo(m.h("upperarm01.L")), m.h("wrist.L").distanceTo(m.h("lowerarm01.L"))];
+var uz2 = (m) => [m.h("upperleg01.L").distanceTo(m.h("lowerleg01.L")), m.h("lowerleg01.L").distanceTo(m.h("foot.L"))];
+function elGrip3(m, S, dir, yon, ek = 0.85) {
+  const [l1, l2] = kol3(m);
+  const E = S.clone().addScaledVector(dir.clone().normalize(), l1);
+  return { E, p: E.clone().addScaledVector(yon.clone().normalize(), l2 + ek) };
+}
+var kurDb3 = (b = 0.85) => {
+  const g = new Group();
+  const ds = [dambil(b), dambil(b)];
+  g.add(...ds);
+  return { g, ds };
+};
+var dbKoy4 = (m, e, i, q, u) => {
+  e.ds[i].position.copy(m.dp("wrist" + q, m.el(q).g.clone()));
+  e.ds[i].quaternion.setFromUnitVectors(V(1, 0, 0), u.clone().normalize());
+};
+function kisaBar2(m) {
+  const g = new Group();
+  const bar = new Group();
+  const px = (m.kiz ? 1.6 : 2) + 1.25;
+  bar.add(sil(0.13, 2 * px + 1.8, M.celik, 0, 0, 0));
+  for (const s of [1, -1]) bar.add(sil(0.2, 1.6, M.celik, s * (px + 0.4), 0, 0), plaka(1.45, 0.36, M.kirmizi, s * px), plaka(1.15, 0.3, M.lastik, s * (px + 0.33)), sil(0.3, 0.2, M.koyu, s * (px + 0.55), 0, 0));
+  g.add(bar);
+  return { g, bar };
+}
+var kalca4 = (m, on, y, z) => govde(m, on, m.h("upperleg01.L").y - y, z - m.h("upperleg01.L").z);
+function egil4(m, on, alcal, z, gen = 1.7) {
+  govde(m, on, alcal, z);
+  m.don("spine03", -3);
+  m.don("spine01", -3);
+  for (const [q, s] of IKI) m.bacak(q, V(gen * s, ayakY(m), 0), V(0.2 * s, 0, 1), 8 * s * D);
+}
+var dolgu4 = (w, h, d, x = 0, y = 0, z = 0, mat = M.minder) => parca(new RoundedBoxGeometry(w, h, d, 3, Math.min(w, h, d) * 0.4), mat, x, y, z);
+var boru4 = (r, mat = M.celik) => sil(r, 1, mat, 0, 0, 0, "y");
+var tel4 = () => boru4(0.05, M.kablo);
+function bagla4(c, a, b) {
+  const u = b.clone().sub(a);
+  const l = Math.max(u.length(), 1e-3);
+  c.scale.y = l;
+  c.position.copy(a).addScaledVector(u, 0.5);
+  c.quaternion.setFromUnitVectors(V(0, 1, 0), u.multiplyScalar(1 / l));
+}
+function yasla3(o, a, b, n, th) {
+  const y = b.clone().sub(a).normalize();
+  const z = n.clone().addScaledVector(y, -n.dot(y)).normalize();
+  const x = y.clone().cross(z);
+  o.quaternion.setFromRotationMatrix(new Matrix4().makeBasis(x, y, z));
+  o.position.copy(a).add(b).multiplyScalar(0.5).addScaledVector(z, th / 2);
+}
+function geri2(m, t) {
+  m.don("kuyruk0", 0, 75, 0);
+  for (let i = 1; i < 5; i++) m.don("kuyruk" + i, 0, 8, 6 * Math.sin(t * 1.1 - i * 0.6));
+}
+var sirtNok2 = (m) => [m.tasi("root", 0, 1.3, -1.85), m.tasi("spine01", 0, 5.4, -1)];
+function kule3(g, z0, x, z, { nk = 4, n = 13, h = 12.5 } = {}) {
+  const ust = z0 + h;
+  for (const s of [1, -1]) g.add(kutu(0.4, h, 0.5, M.govde, x + s * 1.5, z0 + h / 2, z), sil(0.07, h - 1.2, M.celik, x + s * 0.6, z0 + h / 2, z, "y"));
+  g.add(kutu(3.4, 0.5, 0.7, M.govde, x, ust, z), kutu(4, 0.4, 2.8, M.govde, x, z0 + 0.2, z + 0.5), kutu(2.4, 0.5, 1.4, M.govde, x, ust + 0.5, z));
+  g.add(sil(0.55, 0.3, M.koyu, x, ust - 0.55, z + 0.55));
+  const sk = new Group();
+  for (let i = 0; i < n; i++) (i < nk ? sk : g).add(kutu(2.1, 0.36, 1.1, i % 2 ? M.koyu : M.lastik, x, z0 + 0.9 + (n - 1 - i) * 0.4, z));
+  const kb = tel4();
+  g.add(sk, kb);
+  return { sk, kb, x, z, p: V(x, ust - 0.55, z + 0.55), py: ust - 0.55, top: z0 + 0.9 + (n - 1) * 0.4 + 0.2, L0: null };
+}
+function ct3(g, z0, x, z, hp, fz, h = 15.5, px = x) {
+  const k = kule3(g, z0, x, z, { h });
+  k.p = V(px, hp, z + fz * 0.9);
+  g.add(kutu(1.2, 0.8, 0.5, M.koyu, px, hp, z + fz * 0.9), sil(0.45, 0.3, M.celik, px, hp, z + fz * 0.9, "x"));
+  return k;
+}
+function halat23(k, c, a) {
+  bagla4(c, a, k.p);
+  const L = a.distanceTo(k.p);
+  k.L0 ??= L;
+  const lift = Math.abs(L - k.L0);
+  k.sk.position.y = lift;
+  bagla4(k.kb, V(k.x, k.py, k.z), V(k.x, k.top + lift, k.z));
+}
+var rope3 = () => ({ c: [0, 1].map(() => boru4(0.1, M.lastik)), j: sil(0.22, 0.5, M.koyu, 0, 0, 0, "y"), kn: [0, 1].map(() => sil(0.3, 0.3, M.koyu, 0, 0, 0, "y")) });
+function ropePoz3(r, J, Gs) {
+  r.j.position.copy(J);
+  Gs.forEach((G, i) => {
+    bagla4(r.c[i], J, G);
+    r.kn[i].position.copy(G);
+  });
+}
+var ters_curl = {
+  tempo: [1.1, 0.25, 1.9, 0.35],
+  kamera: [0.6, 9.2, 8.6],
+  kapak: [0.9, 0.7],
+  kur: kisaBar2,
+  poz(m, d, t, e) {
+    const a = kar(10, 125, d) * D;
+    govde(m, 2, 0.12, 0.1);
+    m.don("spine02", -1 + 0.5 * Math.sin(t * 1.9));
+    ayakta(m, m.kiz ? 1.5 : 1.85, 10, 0);
+    kurek(m, -4, -4);
+    const gx = m.kiz ? 1.6 : 2;
+    let b = null;
+    IKI.forEach(([q, s]) => {
+      const S = omuz(m, q);
+      const yon = V(0, -Math.cos(a), Math.sin(a));
+      const { p } = elGrip3(m, S, V(0.2 * s, -1, kar(0.1, 0.2, d)), yon);
+      p.x = gx * s;
+      p.z = Math.max(p.z, bacakOnu(m, p.y, S, 0.9));
+      m.tut(q, p, V(s, 0, 0), yon, V(0.25 * s, -0.4, -1));
+      b = p;
+    });
+    m.yumruk(1);
+    bakis(m, 0);
+    e.bar.position.copy(b).setX(0);
+    kuyruk(m, t);
+    sac(m, 0, t);
+  }
+};
+var spider_curl = {
+  tempo: [1.1, 0.25, 1.9, 0.35],
+  kamera: [0.9, 6.6, 8, 1.6, 10],
+  kapak: [0.9, 0.9],
+  kur(m) {
+    const e = kurDb3();
+    e.pad = dolgu4(5.2, 5.4, 0.9);
+    e.post = [boru4(0.3, M.govde), boru4(0.3, M.govde), boru4(0.3, M.govde)];
+    e.g.add(e.pad, ...e.post);
+    return e;
+  },
+  poz(m, d, t, e) {
+    const z0 = ZEM3(m);
+    const on = 52;
+    govde(m, on, 0.5, 0);
+    m.don("spine03", -2);
+    m.don("spine01", -2);
+    for (const [q, s] of IKI) m.bacak(q, V(1.5 * s, ayakY(m), -2.4), V(0.2 * s, 0, 1), 8 * s * D);
+    kurek(m, 4, -6);
+    const a = kar(6, 136, d) * D;
+    IKI.forEach(([q, s], i) => {
+      const S = omuz(m, q);
+      const yon = V(0.05 * s * (1 - d), -Math.cos(a), Math.sin(a));
+      const { p } = elGrip3(m, S, V(0.05 * s, -1, 0.34), yon, 0.85);
+      const don = yum(Math.min(1, d * 1.7));
+      const u = V(-kar(0.1, 1, don) * s, 0, kar(-1, 0, don)).normalize();
+      m.tut(q, p, u, yon, V(0.25 * s, -0.4, -1));
+      dbKoy4(m, e, i, q, u);
+    });
+    m.yumruk(1);
+    bakis(m, -on * 0.6);
+    const c0 = m.tasi("spine01", 0, 1.6, 1.9);
+    const c1 = m.tasi("spine01", 0, 5.6, 1.9);
+    const f = V(0, -Math.sin(on * D), Math.cos(on * D));
+    yasla3(e.pad, c0, c1, f, 0.9);
+    const u1 = e.pad.position.clone().addScaledVector(f, -0.45);
+    const ax = c1.clone().sub(c0).normalize();
+    bagla4(e.post[0], u1.clone().addScaledVector(ax, 2), V(0, z0 + 0.1, u1.z + 2.4));
+    bagla4(e.post[1], u1.clone().addScaledVector(ax, -2), V(0, z0 + 0.1, u1.z - 0.8));
+    bagla4(e.post[2], V(0, z0 + 0.2, u1.z - 0.8), V(0, z0 + 0.2, u1.z + 2.4));
+    kuyruk(m, t, -on * 0.5);
+    sac(m, -on * 0.75, t);
+  }
+};
+var kickback = {
+  tempo: [1.1, 0.35, 1.8, 0.35],
+  kamera: [1.1, 7.6, 9, 0.4, 9.8],
+  kapak: [1, 1.1],
+  kur: () => kurDb3(),
+  poz(m, d, t, e) {
+    const on = 62;
+    egil4(m, on, 1.1, -1.7);
+    kurek(m, kar(0, -2, d), kar(5, -12, d));
+    const a = kar(14, -72, yum(d)) * D;
+    IKI.forEach(([q, s], i) => {
+      const S = omuz(m, q);
+      const ua = V(0.04 * s, -Math.cos(-(on - 6) * D), Math.sin(-(on - 6) * D));
+      const yon = V(0, -Math.cos(a), Math.sin(a));
+      const { p } = elGrip3(m, S, ua, yon);
+      m.tut(q, p, V(0, 0, -1), yon, V(0.3 * s, 1, -0.3));
+      dbKoy4(m, e, i, q, V(0, 0, -1));
+    });
+    m.yumruk(1);
+    bakis(m, -on * 0.5);
+    kuyruk(m, t, -on * 0.5);
+    sac(m, -on * 0.75, t);
+  }
+};
+var farmer = {
+  tempo: [1, 0.2, 1, 0.2],
+  kamera: [0.9, 8.6, 9.2, 0.4, 9.6],
+  kapak: [0.5, 0.9],
+  kur: () => kurDb3(1.3),
+  poz(m, d, t, e) {
+    const sw = Math.cos(Math.PI * d);
+    const lift = Math.sin(Math.PI * d);
+    govde(m, 1.5, 0.16 + 0.2 * Math.abs(sw), 0.05);
+    m.don("spine02", -1);
+    for (const [q, s] of IKI) {
+      const k = q === ".L" ? 1 : -1;
+      m.bacak(q, V((m.kiz ? 1.4 : 1.6) * s, ayakY(m) + 0.9 * lift, 2 * sw * k), V(0.1 * s, 0.2, 1), 8 * s * D);
+    }
+    kurek(m, -8, -3);
+    const L = boy(m) * 0.985 + 1;
+    IKI.forEach(([q, s], i) => {
+      const S = omuz(m, q);
+      m.tut(q, S.clone().add(V(0.5 * s, -L, 0.15)), V(0, 0, -1), V(0, -1, 0), V(0.6 * s, 0, -1));
+      dbKoy4(m, e, i, q, V(0, 0, -1));
+    });
+    m.yumruk(1);
+    bakis(m, 0);
+    kuyruk(m, t, 5);
+    sac(m, 0, t);
+  }
+};
+function kurKb() {
+  const g = new Group();
+  const kb = new Group();
+  kb.add(parca(new SphereGeometry(1.2, 28, 20), M.koyu, 0, 0, 0));
+  kb.add(parca(new TorusGeometry(0.72, 0.15, 10, 28), M.koyu, 0, 1.75, 0));
+  g.add(kb);
+  return { g, kb };
+}
+var kb_swing = {
+  tempo: [0.9, 0.3, 1.2, 0.3],
+  kamera: [1.1, 8.6, 9.8, 0.8, 10.4],
+  kapak: [1, 1.1],
+  kur: kurKb,
+  poz(m, d, t, e) {
+    const dd = yum(d);
+    const on = kar(66, 4, Math.pow(dd, 0.9));
+    govde(m, on, kar(0.55, 0.1, dd), kar(-2, 0.1, dd));
+    m.don("spine03", kar(-3, 0, dd));
+    m.don("spine01", kar(-4, 0, dd));
+    for (const [q, s] of IKI) m.bacak(q, V((m.kiz ? 2.1 : 2.4) * s, ayakY(m), 0), V(0.3 * s, 0, 1), 18 * s * D);
+    kurek(m, kar(-4, 2, d), -4);
+    const S = omuz(m, ".L");
+    const L = boy(m) * 0.975 + 0.6;
+    const a = kar(-22, 86, dd) * D;
+    const yon = V(0, -Math.cos(a), Math.sin(a));
+    const H = V(0, S.y, S.z).addScaledVector(yon, L);
+    for (const [q, s] of IKI) m.tut(q, H.clone().add(V(0.42 * s, 0, 0)), V(s, 0, 0), yon, V(0.5 * s, -0.3, -1));
+    m.yumruk(1);
+    bakis(m, -on * 0.4);
+    e.kb.position.copy(H).addScaledVector(yon, 2.5);
+    e.kb.quaternion.setFromUnitVectors(V(0, 1, 0), yon.clone().negate());
+    kuyruk(m, t, -on * 0.5);
+    sac(m, -on * 0.75, t);
+  }
+};
+var sl_rdl = {
+  tempo: [1.9, 0.3, 1.5, 0.5],
+  kamera: [1.15, 7.8, 9.6, 0.2, 10.2],
+  kapak: [1, 1.15],
+  kur: () => kurDb3(),
+  poz(m, d, t, e) {
+    const on = kar(2, m.kiz ? 80 : 76, d);
+    govde(m, on, kar(0.1, 0.55, d), kar(0.1, -1.9, yum(d)));
+    m.don("spine03", kar(0, -3, d));
+    m.don("spine01", kar(0, -4, d));
+    kurek(m, kar(-5, -2, d), -5);
+    m.bacak(".L", V(1.1, ayakY(m), 0), V(0.1, 0, 1), 6 * D);
+    const [l1, l2] = uz2(m);
+    const H = m.dp("upperleg01.R");
+    const g = on * D;
+    const dir = V(-0.02, -Math.cos(g), -Math.sin(g));
+    const A6 = H.clone().addScaledVector(dir, (l1 + l2) * 0.992);
+    m.bacak(".R", A6, V(0, -1, 0.1), 0);
+    m.dunyaKoy("foot.R", new Quaternion().setFromAxisAngle(AX2, g));
+    const L = boy(m) * 0.985 + 0.85;
+    IKI.forEach(([q, s], i) => {
+      const S = omuz(m, q);
+      m.tut(q, S.clone().add(V(0.5 * s, -L, 0.15)), V(0, 0, -1), V(0, -1, 0), V(0.6 * s, 0, -1));
+      dbKoy4(m, e, i, q, V(0, 0, -1));
+    });
+    e.ds[0].visible = false;
+    m.yumruk(1, ".R");
+    m.yumruk(0.5, ".L");
+    bakis(m, -on * 0.4);
+    kuyruk(m, t, -on * 0.5);
+    sac(m, -on * 0.75, t);
+  }
+};
+var good_morning = {
+  tempo: [1.9, 0.25, 1.2, 0.5],
+  kamera: [1.15, 8.8, 9.2],
+  kapak: [1, 1.15],
+  kur() {
+    const g = new Group();
+    const bar = halter();
+    g.add(bar);
+    return { g, bar };
+  },
+  poz(m, d, t, e) {
+    const on = kar(2, m.kiz ? 66 : 62, d);
+    govde(m, on, kar(0.1, 0.5, d), kar(0.1, -1.8, yum(d)));
+    m.don("spine03", kar(0, -3, d));
+    m.don("spine01", kar(0, -4, d));
+    for (const [q, s] of IKI) m.bacak(q, V(1.7 * s, ayakY(m), 0), V(0.12 * s, 0, 1), 8 * s * D);
+    kurek(m, 1, -8);
+    const b = m.tasi("spine01", 0, m.kiz ? 6.35 : 6.3, m.kiz ? -0.92 : -0.98);
+    for (const [q, s] of IKI) m.tut(q, b.clone().add(V((m.kiz ? 2.75 : 3.5) * s, 0, 0)), V(s, 0, 0), V(0.12 * s, 0.9, -0.42), V(0.35 * s, -1, -0.75));
+    m.yumruk(1);
+    bakis(m, -on * 0.75);
+    e.bar.position.copy(b);
+    kuyruk(m, t, -on * 0.35);
+    sac(m, -on * 0.4, t);
+  }
+};
+var bw_squat = {
+  tempo: [1.6, 0.25, 1.1, 0.5],
+  kamera: [0.75, 8.6, 8.8],
+  kapak: [1, 0.75],
+  kur: () => ({ g: new Group() }),
+  poz(m, d, t, e) {
+    const on = kar(2, 30, yum(d));
+    const H = m.h("upperleg01.L").y - ayakY(m);
+    govde(m, on, kar(0.22, H - 3.4, d), 0);
+    m.don("spine02", kar(-1, -3, d));
+    const c = m.tasi("spine01", 0, 4.6, 0);
+    m.k.root.position.z += 0.55 - c.z + kar(0, -0.5, d);
+    for (const [q, s] of IKI) m.bacak(q, V((m.kiz ? 1.95 : 2.15) * s, ayakY(m), -0.1), V(kar(0.25, 0.5, d) * s, 0, 1), 17 * s * D);
+    kurek(m, 0, 3);
+    const L = boy(m) * 0.95;
+    const dd = yum(d);
+    IKI.forEach(([q, s]) => {
+      const S = omuz(m, q);
+      const P0 = m.tasi("spine01", 0.55 * s, 4.7, m.kiz ? 2.35 : 2.55);
+      const P1 = V(S.x * 0.5 + 0.7 * s * 0.5, S.y - 0.3, S.z + L);
+      const p = P0.clone().lerp(P1, dd);
+      m.tut(q, p, V(0, 1, 0).multiplyScalar(s * 0 + 1), V(0, 0.1, 1), V(0.6 * s, -1, 0));
+    });
+    m.yumruk(0.5);
+    bakis(m, -on * 0.7);
+    kuyruk(m, t, -on * 0.35);
+    sac(m, -on * 0.4, t);
+  }
+};
+var smith_squat = {
+  tempo: [1.9, 0.25, 1.2, 0.55],
+  kamera: [0.75, 8.8, 9.2, 0.4, 10.2],
+  kapak: [1, 0.75],
+  kur(m) {
+    const g = new Group();
+    const z0 = ZEM3(m);
+    const bar = new Group();
+    bar.add(sil(0.13, 15.4, M.celik, 0, 0, 0));
+    for (const s of [1, -1]) bar.add(sil(0.24, 2.4, M.celik, s * 6.4, 0, 0), plaka(1.7, 0.5, M.mavi, s * 5.4), plaka(1.3, 0.4, M.lastik, s * 5.9), kutu(0.7, 1.5, 1.3, M.koyu, s * 7.4, 0, 0));
+    g.add(bar);
+    const bz = -0.4;
+    for (const s of [1, -1]) g.add(kutu(0.6, 19, 0.9, M.govde, s * 8.3, z0 + 9.5, bz), kutu(0.5, 0.35, 4, M.govde, s * 8.3, z0 + 0.18, bz), sil(0.08, 18, M.celik, s * 7.9, z0 + 9.5, bz - 0.55, "y"));
+    g.add(kutu(17.2, 0.6, 0.9, M.govde, 0, z0 + 19, bz), kutu(17.2, 0.35, 0.6, M.govde, 0, z0 + 0.18, bz - 1.6));
+    return { g, bar, bz };
+  },
+  poz(m, d, t, e) {
+    const on = kar(3, m.kiz ? 22 : 25, yum(Math.min(d * 1.02, 1)));
+    const H = m.h("upperleg01.L").y - ayakY(m);
+    govde(m, on, kar(0.22, H - (m.kiz ? 3.3 : 3.4), d), 0);
+    m.don("spine04", kar(-1, -3, d));
+    m.don("spine02", kar(-1, -4, d));
+    const B = V(0, m.kiz ? 6.35 : 6.3, m.kiz ? -0.92 : -0.98);
+    const ayz = 1.5;
+    let b = m.tasi("spine01", B.x, B.y, B.z);
+    m.k.root.position.z += e.bz - b.z;
+    b = m.tasi("spine01", B.x, B.y, B.z);
+    for (const [q, s] of IKI) m.bacak(q, V((m.kiz ? 1.95 : 2.2) * s, ayakY(m), ayz), V(kar(0.25, 0.52, d) * s, 0, 1), 17 * s * D);
+    kurek(m, 1, -8);
+    for (const [q, s] of IKI) m.tut(q, b.clone().add(V((m.kiz ? 2.75 : 3.5) * s, 0, 0)), V(s, 0, 0), V(0.12 * s, 0.9, -0.42), V(0.35 * s, -1, -0.75));
+    m.yumruk(1);
+    bakis(m, -on * 0.72);
+    e.bar.position.set(0, b.y, e.bz);
+    kuyruk(m, t, -on * 0.35);
+    sac(m, -on * 0.4, t);
+  }
+};
+var reverse_lunge = {
+  tempo: [1.9, 0.35, 1.5, 0.45],
+  kamera: [1.25, 8.2, 9.8, -1.2, 9.4],
+  kapak: [1, 1.25],
+  kur: () => kurDb3(0.9),
+  poz(m, d, t, e) {
+    const z0 = ZEM3(m);
+    const dd = yum(d);
+    const on = kar(2, 11, dd);
+    const Hz = kar(0, -1.9, dd) + 0.3;
+    const hy = kar(ayakY(m) + uz2(m)[0] + uz2(m)[1] - 0.2, z0 + 5.3, dd);
+    kalca4(m, on, hy, Hz);
+    m.don("spine03", kar(0, -3, dd));
+    m.don("spine01", kar(0, -3, dd));
+    const Fz = 3.3 * 0 + 1.9;
+    m.bacak(".L", V(1.1, ayakY(m), Fz), V(0.1, 0, 1), 6 * D);
+    const lift = 1.3 * Math.sin(Math.PI * Math.min(1, d * 1));
+    const toe = yum(Math.min(1, dd * 1.4));
+    const ra = V(-1, kar(ayakY(m), z0 + 1.25, toe) + lift, kar(Fz, -3.1, dd));
+    m.bacak(".R", ra, V(0, -1, 0.1), 0);
+    m.dunyaKoy("foot.R", new Quaternion().setFromAxisAngle(AX2, 62 * D * toe));
+    m.don("toe1-1.R", -48 * toe);
+    kurek(m, -3, -2);
+    const L = boy(m);
+    IKI.forEach(([q, s], i) => {
+      const S = omuz(m, q);
+      m.tut(q, V(S.x + 0.6 * s, S.y - L - 0.45, S.z + 0.15), V(0, 0, -1), V(0, -1, 0), V(0.4 * s, 0.1, -1));
+      e.ds[i].position.copy(m.dp("wrist" + q, m.el(q).g.clone()));
+      e.ds[i].quaternion.setFromUnitVectors(V(1, 0, 0), V(0, 0, 1));
+    });
+    m.yumruk(1);
+    bakis(m, -on * 0.7);
+    kuyruk(m, t, -on * 0.35);
+    sac(m, -on * 0.4, t);
+  }
+};
+var step_up = {
+  tempo: [1.4, 0.4, 1.5, 0.4],
+  kamera: [1.2, 9.6, 11.2, 0.6, 9.8],
+  kapak: [1, 1.2],
+  kur(m) {
+    const e = kurDb3(0.9);
+    const z0 = ZEM3(m);
+    e.top = z0 + 3.5;
+    e.g.add(kutu(7, 3.5, 4.4, M.minder, 0, z0 + 1.75, 2.6), kutu(7.2, 0.14, 4.6, M.koyu, 0, e.top + 0.02, 2.6));
+    return e;
+  },
+  poz(m, d, t, e) {
+    const z0 = ZEM3(m);
+    const dd = yum(d);
+    const [l1, l2] = uz2(m);
+    const on = kar(14, 3, dd);
+    const Lz = 2.3;
+    const aY = e.top + (ayakY(m) - z0);
+    const k = kar(0.74, 0.985, dd);
+    const Hz = kar(0.2, 1.6, dd);
+    const dz = Lz - Hz;
+    const hy = aY + Math.sqrt(Math.max(1, (k * (l1 + l2)) ** 2 - dz * dz));
+    kalca4(m, on, hy, Hz);
+    m.don("spine03", kar(-3, 0, dd));
+    m.bacak(".L", V(1.1, aY, Lz), V(0.1, 0, 1), 6 * D);
+    const rz = kar(Hz - 1.2, Hz + 1.5, dd);
+    const ry = kar(ayakY(m), hy - l1 - 1.6, yum(Math.max(0, d * 1.15 - 0.15)));
+    m.bacak(".R", V(-1.1, ry + 0.4 * Math.sin(Math.PI * dd), rz), V(-0.05, 0.3, 1), 0);
+    kurek(m, -3, -2);
+    const L = boy(m);
+    IKI.forEach(([q, s], i) => {
+      const S = omuz(m, q);
+      m.tut(q, V(S.x + 0.6 * s, S.y - L - 0.45, S.z + 0.15), V(0, 0, -1), V(0, -1, 0), V(0.4 * s, 0.1, -1));
+      e.ds[i].position.copy(m.dp("wrist" + q, m.el(q).g.clone()));
+      e.ds[i].quaternion.setFromUnitVectors(V(1, 0, 0), V(0, 0, 1));
+    });
+    m.yumruk(1);
+    bakis(m, -on * 0.7);
+    kuyruk(m, t, -on * 0.35);
+    sac(m, -on * 0.4, t);
+  }
+};
+var close_grip = {
+  ...hareket_a1_default.bench_bb,
+  poz(m, d, t, e) {
+    hareket_a1_default.bench_bb.poz(m, d, t, e);
+    const p = e.bar.position;
+    const gx = m.kiz ? 1.35 : 1.55;
+    for (const [q, s] of IKI) m.tut(q, V(gx * s, p.y, p.z), V(s, 0, 0), V(0, 1, 0.12), V(0.25 * s, -1, 0.5));
+    m.yumruk(1);
+  }
+};
+var jm_press = {
+  ...hareket_a1_default.skull,
+  kapak: [1, 1],
+  poz(m, d, t, e) {
+    hareket_a1_default.skull.poz(m, d, t, e);
+    const S = omuz(m, ".L");
+    const L = boy(m);
+    const dd = yum(d);
+    const p = V(0, kar(e.top + 3.5, S.y + L + 0.7, dd), kar(S.z - 2.1, S.z + 0.2, dd));
+    e.bar.position.copy(p);
+    const gx = m.kiz ? 1.35 : 1.5;
+    for (const [q, s] of IKI) m.tut(q, V(gx * s, p.y, p.z), V(s, 0, 0), V(0, 1, 0.1), V(0.3 * s, 0.1, 1));
+    m.yumruk(1);
+  }
+};
+var kulp = (ek = "z") => ({ c: tel4(), h: sil(0.2, 1.3, M.celik, 0, 0, 0, ek) });
+var oturak = (m, e, hy, z = 0.8) => {
+  const sTop = hy - (m.kiz ? 1.15 : 0.9);
+  e.koltuk.position.set(0, sTop - 0.35, z);
+  bagla4(e.kolpost, V(0, sTop - 0.8, z), V(0, ZEM3(m) + 0.1, z));
+  for (const [q, sg] of IKI) m.bacak(q, V(1.75 * sg, ayakY(m), m.h("upperleg01.L").z + 4), V(0.2 * sg, 1, 0.3), 9 * sg * D);
+};
+var kurOturak = (g) => {
+  const koltuk2 = dolgu4(5.6, 0.7, 4.4);
+  const kolpost = boru4(0.3, M.govde);
+  g.add(koltuk2, kolpost);
+  return { koltuk: koltuk2, kolpost };
+};
+function cableCurl(ters) {
+  return {
+    tempo: [1.4, 0.4, 1.9, 0.4],
+    kamera: [1.25, 8.8, 10, 3.6, 10.6],
+    kapak: [0.85, 1.25],
+    kur(m) {
+      const g = new Group();
+      const z0 = ZEM3(m);
+      const k = ct3(g, z0, 0, 9.6, z0 + 1.3, -1);
+      const bar = new Group();
+      bar.add(sil(0.13, 4.2, M.celik, 0, 0, 0), sil(0.19, 1.3, M.lastik, 1, 0, 0), sil(0.19, 1.3, M.lastik, -1, 0, 0));
+      g.add(bar);
+      const cab = tel4();
+      g.add(cab);
+      return { g, k, bar, cab, z0 };
+    },
+    poz(m, d, t, e) {
+      govde(m, -2, 0.1, 0.1);
+      m.don("spine02", -1);
+      for (const [q, sg] of IKI) m.bacak(q, V(1.7 * sg, ayakY(m), -0.1), V(0.1 * sg, 1, 0.5), 9 * sg * D);
+      kurek(m, -4, -4);
+      const a = kar(6, ters ? 122 : 140, d) * D;
+      let c = V(0, 0, 0);
+      IKI.forEach(([q, sg]) => {
+        const S = omuz(m, q);
+        const { p: G } = elGrip3(m, S, V(0.25 * sg, -1, 0.1), V(-0.3 * sg, -Math.cos(a), Math.sin(a)), 1.05);
+        G.x = 1.5 * sg;
+        m.tut(q, G, V(-sg * (ters ? -1 : 1), 0, 0), V(-0.3 * sg, -Math.cos(a), Math.sin(a)), V(0.2 * sg, -0.4, -1));
+        c = G;
+      });
+      m.yumruk(1);
+      bakis(m, 3);
+      e.bar.position.set(0, c.y, c.z);
+      halat23(e.k, e.cab, V(0, c.y, c.z + 0.2));
+      kuyruk(m, t, 3);
+      sac(m, 0, t);
+    }
+  };
+}
+var cable_ters_curl = cableCurl(true);
+var cable_preacher = {
+  tempo: [1.4, 0.4, 1.9, 0.4],
+  kamera: [1.2, 6.8, 8.8, 3.4, 10.4],
+  kapak: [0.9, 1.2],
+  kur(m) {
+    const g = new Group();
+    const z0 = ZEM3(m);
+    const k = ct3(g, z0, 0, 11.2, z0 + 1.3, -1);
+    const bar = new Group();
+    bar.add(sil(0.13, 4.2, M.celik, 0, 0, 0), sil(0.19, 1.3, M.lastik, 1, 0, 0), sil(0.19, 1.3, M.lastik, -1, 0, 0));
+    const cab = tel4();
+    const pad = dolgu4(5.6, 6.6, 0.9);
+    const post = [boru4(0.32, M.govde), boru4(0.32, M.govde)];
+    g.add(bar, cab, pad, ...post);
+    return { g, k, bar, cab, pad, post, ...kurOturak(g), z0 };
+  },
+  poz(m, d, t, e) {
+    const hy = e.z0 + 5.5;
+    kalca4(m, 10, hy, 0);
+    m.don("spine03", -2);
+    oturak(m, e, hy, 0.4);
+    kurek(m, 2, -4);
+    const au = 54 * D;
+    const [l1, l2] = kol3(m);
+    const nu = V(0, Math.sin(au), Math.cos(au));
+    const ua = V(0, -Math.cos(au), Math.sin(au));
+    const af = au + kar(14, 118, d) * D;
+    const yon = V(0, -Math.cos(af), Math.sin(af));
+    let G = null;
+    IKI.forEach(([q, s]) => {
+      const S2 = omuz(m, q);
+      const { p } = elGrip3(m, S2, ua.clone().add(V(0.03 * s, 0, 0)), yon, 1.05);
+      p.x = 1.5 * s;
+      m.tut(q, p, V(-s, 0, 0), yon, V(0.3 * s, -0.2, -1));
+      G = p;
+    });
+    m.yumruk(1);
+    bakis(m, -8);
+    const S = omuz(m, ".L");
+    const a = S.clone().addScaledVector(ua, -0.2).addScaledVector(nu, -1.15);
+    const b = S.clone().addScaledVector(ua, l1 + 1.6).addScaledVector(nu, -1.15);
+    e.pad.scale.set(1, 1, 1);
+    yasla3(e.pad, a, b, nu.clone().negate(), 0.9);
+    bagla4(e.post[0], b.clone().addScaledVector(nu, -0.9), V(0, e.z0 + 0.1, b.z + 1.4));
+    bagla4(e.post[1], a.clone().addScaledVector(nu, -0.9), V(0, e.z0 + 0.1, a.z + 0.2));
+    e.bar.position.set(0, G.y, G.z);
+    halat23(e.k, e.cab, V(0, G.y - 0.1, G.z + 0.2));
+    geri2(m, t);
+    sac(m, 0, t);
+  }
+};
+var cable_curl_ust = {
+  tempo: [1.4, 0.4, 1.9, 0.4],
+  kamera: [0.3, 9.4, 9, 0.4, 12.4],
+  kapak: [0.9, 0.3],
+  kur(m) {
+    const g = new Group();
+    const z0 = ZEM3(m);
+    const ks = IKI.map(([q, s]) => ct3(g, z0, 9.6 * s, 0, z0 + 13.2, 0, 15.5, 8.7 * s));
+    const hd = IKI.map(() => kulp("z"));
+    for (const x of hd) g.add(x.c, x.h);
+    return { g, ks, hd, z0 };
+  },
+  poz(m, d, t, e) {
+    govde(m, 0, 0.1, 0.1);
+    for (const [q, sg] of IKI) m.bacak(q, V(1.7 * sg, ayakY(m), -0.1), V(0.1 * sg, 1, 0.5), 9 * sg * D);
+    kurek(m, 4, 0);
+    const f = kar(6, 128, d) * D;
+    IKI.forEach(([q, s], i) => {
+      const S = omuz(m, q);
+      const yon = V(s * Math.cos(f), Math.sin(f), 0.12).normalize();
+      const { p } = elGrip3(m, S, V(s, -0.05, 0.08), yon, 0.8);
+      m.tut(q, p, V(0, 0, 1), yon, V(s, -0.3, -0.5));
+      e.hd[i].h.position.copy(p);
+      halat23(e.ks[i], e.hd[i].c, p.clone().add(V(s * 0.2, 0.2, 0)));
+    });
+    m.yumruk(1);
+    bakis(m, -2);
+    kuyruk(m, t, 3);
+    sac(m, 0, t);
+  }
+};
+var bayes_curl = {
+  tempo: [1.5, 0.4, 2, 0.4],
+  kamera: [1, 9, 10.2, -2.6, 11],
+  kapak: [0.9, 1],
+  kur(m) {
+    const g = new Group();
+    const z0 = ZEM3(m);
+    const k = ct3(g, z0, 4.4, -9.6, z0 + 1.3, 1, 15.5, 2.6);
+    const h = kulp("z");
+    g.add(h.c, h.h);
+    return { g, k, h, z0 };
+  },
+  poz(m, d, t, e) {
+    govde(m, 7, 0.1, -0.3);
+    for (const [q, sg] of IKI) m.bacak(q, V(1.7 * sg, ayakY(m), -0.2), V(0.1 * sg, 1, 0.5), 9 * sg * D);
+    kurek(m, -2, 6);
+    const S = omuz(m, ".L");
+    const b = 40 * D;
+    const a = kar(-28, 112, d) * D;
+    const yon = V(0, -Math.cos(a), Math.sin(a));
+    const { p } = elGrip3(m, S, V(0.1, -Math.cos(b), -Math.sin(b)), yon, 0.8);
+    m.tut(".L", p, V(-0.12 * (1 - d), 0, -1), yon, V(0.5, -0.2, -1));
+    const L = boy(m) * 0.985 + 0.85;
+    const Sr = omuz(m, ".R");
+    m.tut(".R", Sr.clone().add(V(-0.5, -L, 0.15)), V(0, 0, -1), V(0, -1, 0), V(-0.6, 0, -1));
+    m.yumruk(1, ".L");
+    m.yumruk(0.6, ".R");
+    bakis(m, -3);
+    e.h.h.position.copy(p);
+    halat23(e.k, e.h.c, p.clone().add(V(0, 0, -0.7)));
+    kuyruk(m, t, 6);
+    sac(m, 0, t);
+  }
+};
+var cable_bilek = {
+  tempo: [0.9, 0.4, 1.3, 0.4],
+  kamera: [1.2, 5.4, 6.8, 3.4, 9.6],
+  kapak: [0.9, 1.2],
+  kur(m) {
+    const g = new Group();
+    const z0 = ZEM3(m);
+    const k = ct3(g, z0, 0, 11.6, z0 + 1.3, -1);
+    const bar = new Group();
+    bar.add(sil(0.13, 3.4, M.celik, 0, 0, 0), sil(0.17, 1.2, M.lastik, 0.9, 0, 0), sil(0.17, 1.2, M.lastik, -0.9, 0, 0));
+    const cab = tel4();
+    g.add(bar, cab);
+    return { g, k, bar, cab, ...kurOturak(g), z0 };
+  },
+  poz(m, d, t, e) {
+    const hy = e.z0 + 5.5;
+    kalca4(m, 24, hy, 0);
+    m.don("spine03", -3);
+    oturak(m, e, hy, 0.4);
+    kurek(m, 0, -2);
+    const [l1, l2] = kol3(m);
+    const th = kar(-48, 52, yum(d)) * D;
+    const f = V(0, Math.sin(th), Math.cos(th));
+    const av = V(0, Math.cos(th), -Math.sin(th));
+    let c = V(0, 0, 0);
+    IKI.forEach(([q, s]) => {
+      const S = omuz(m, q);
+      const Ey = hy + 2.4;
+      const Ex = 1.55 * s;
+      const Ez = S.z + Math.sqrt(Math.max(0.5, l1 * l1 * 0.98 - (S.y - Ey) ** 2 - (S.x - Ex) ** 2));
+      const W = V(Ex, Ey - 0.1, Ez + l2 * 0.92);
+      let nk = W.clone().addScaledVector(f, 0.9).addScaledVector(av, 0.3);
+      for (let i = 0; i < 3; i++) {
+        m.tut(q, nk, V(-s, 0, 0), f, V(0.5 * s, 0.3, -1));
+        nk.add(W.clone().sub(m.dp("wrist" + q)));
+      }
+      c = nk;
+    });
+    m.yumruk(1);
+    bakis(m, 18);
+    e.bar.position.set(0, c.y, c.z);
+    e.bar.rotation.z = 0;
+    halat23(e.k, e.cab, V(0, c.y, c.z + 0.2));
+    geri2(m, t);
+    sac(m, 0, t);
+  }
+};
+function pushdownPoz(m, d, t, e, cfg) {
+  govde(m, 11, 0.2, -0.7);
+  m.don("spine02", -2);
+  ayakta(m, m.kiz ? 1.3 : 1.6, 8, -0.4);
+  kurek(m, -6, -2);
+  const [l1, l2] = kol3(m);
+  const a = kar(102, 14, d) * D;
+  const Gs = [];
+  for (const [q, s] of IKI) {
+    const S = omuz(m, q);
+    const E = S.clone().addScaledVector(V(0.1 * s, -1, 0.12).normalize(), l1);
+    const yon = V(0, -Math.cos(a), Math.sin(a));
+    const p = E.clone().addScaledVector(yon, l2 + 0.72);
+    if (cfg.rope) {
+      p.x = (m.kiz ? 0.85 : 1) * s + s * kar(0, 1.1, d);
+      const u = V(s * kar(0, 0.6, d), 0, -kar(1, 0.5, d)).normalize();
+      m.tut(q, p, u, yon, V(0.5 * s, -0.5, -1));
+      Gs.push(p);
+    } else if (q === ".L") {
+      p.x = E.x;
+      m.tut(q, p, V(0, 0, -1), yon, V(0.5 * s, -0.5, -1));
+      Gs.push(p);
+    }
+  }
+  if (!cfg.rope) {
+    const H = m.dp("upperleg01.R");
+    m.tut(".R", H.clone().add(V(-1.9, 1.9, 0.5)), V(0, 0, 1), V(0.3, -0.7, 0.7), V(-0.8, 0.3, -1));
+  }
+  m.yumruk(1);
+  bakis(m, -4);
+  if (cfg.rope) {
+    const J = Gs[0].clone().add(Gs[1]).multiplyScalar(0.5);
+    J.y += 0.9;
+    J.z += 0.3;
+    ropePoz3(e.r, J, Gs);
+    halat23(e.k, e.cab, J);
+  } else {
+    e.h.h.position.copy(Gs[0]);
+    halat23(e.k, e.h.c, Gs[0].clone().add(V(0, 0.65, 0)));
+  }
+  kuyruk(m, t);
+  sac(m, 0, t);
+}
+var rope_push = {
+  tempo: [1, 0.3, 1.7, 0.35],
+  kamera: [1, 9, 9.2],
+  kapak: [0.9, 1],
+  kur(m) {
+    const g = new Group();
+    const z0 = ZEM3(m);
+    const k = ct3(g, z0, 0, 5.8, z0 + 18.9, -1, 19.5);
+    const r = rope3();
+    g.add(r.j, ...r.c, ...r.kn);
+    const cab = tel4();
+    g.add(cab);
+    return { g, k, r, cab, z0 };
+  },
+  poz: (m, d, t, e) => pushdownPoz(m, d, t, e, { rope: true })
+};
+var pushdown_tek = {
+  tempo: [1, 0.3, 1.7, 0.35],
+  kamera: [0.9, 9, 9.2],
+  kapak: [0.9, 0.9],
+  kur(m) {
+    const g = new Group();
+    const z0 = ZEM3(m);
+    const k = ct3(g, z0, 0, 5.8, z0 + 18.9, -1, 19.5);
+    const h = kulp("z");
+    g.add(h.c, h.h);
+    return { g, k, h, z0 };
+  },
+  poz: (m, d, t, e) => pushdownPoz(m, d, t, e, { rope: false })
+};
+var cross_tri = {
+  tempo: [1.2, 0.35, 1.7, 0.35],
+  kamera: [0.5, 9, 9.2, 0.4, 11],
+  kapak: [0.9, 0.5],
+  kur(m) {
+    const g = new Group();
+    const z0 = ZEM3(m);
+    const k = ct3(g, z0, -9, 2, z0 + 16.8, 0, 17.5, -8.1);
+    const h = kulp("z");
+    g.add(h.c, h.h);
+    return { g, k, h, z0 };
+  },
+  poz(m, d, t, e) {
+    govde(m, 6, 0.15, -0.3);
+    ayakta(m, m.kiz ? 1.4 : 1.7, 8, -0.2);
+    kurek(m, -4, 0);
+    const S = omuz(m, ".L");
+    const yon = V(kar(-0.8, -0.4, d), kar(0.4, -0.92, d), kar(0.5, 0.1, d)).normalize();
+    const { p } = elGrip3(m, S, V(0.1, -1, 0.22), yon, 0.8);
+    m.tut(".L", p, V(0, 0, -1), yon, V(0.7, -0.3, -1));
+    const H = m.dp("upperleg01.R");
+    m.tut(".R", H.clone().add(V(-1.9, 1.9, 0.5)), V(0, 0, 1), V(0.3, -0.7, 0.7), V(-0.8, 0.3, -1));
+    m.yumruk(1);
+    bakis(m, -6);
+    e.h.h.position.copy(p);
+    halat23(e.k, e.h.c, p.clone().add(V(-0.2, 0.65, 0)));
+    kuyruk(m, t, 6);
+    sac(m, 0, t);
+  }
+};
+var cable_kickback = {
+  tempo: [1.1, 0.35, 1.8, 0.35],
+  kamera: [1.1, 7.6, 9, 1.6, 10.6],
+  kapak: [1, 1.1],
+  kur(m) {
+    const g = new Group();
+    const z0 = ZEM3(m);
+    const k = ct3(g, z0, 0, 9.8, z0 + 1.3, -1);
+    const h = kulp("z");
+    g.add(h.c, h.h);
+    return { g, k, h, z0 };
+  },
+  poz(m, d, t, e) {
+    const on = 56;
+    egil4(m, on, 1, -1.5);
+    kurek(m, kar(0, -2, d), kar(5, -12, d));
+    const a = kar(14, -66, yum(d)) * D;
+    const S = omuz(m, ".L");
+    const ua = V(0.04, -Math.cos(-(on - 6) * D), Math.sin(-(on - 6) * D));
+    const yon = V(0, -Math.cos(a), Math.sin(a));
+    const { p } = elGrip3(m, S, ua, yon);
+    m.tut(".L", p, V(0, 0, -1), yon, V(0.3, 1, -0.3));
+    const K = m.dp("lowerleg01.R");
+    m.tut(".R", K.clone().add(V(-0.1, 1.45, -0.5)), V(0, 0, 1), V(0, -0.3, 1), V(-0.6, 0.5, -1));
+    m.yumruk(1);
+    bakis(m, -on * 0.5);
+    e.h.h.position.copy(p);
+    halat23(e.k, e.h.c, p.clone().add(V(0, 0, 0.65)));
+    kuyruk(m, t, -on * 0.5);
+    sac(m, -on * 0.75, t);
+  }
+};
+var kick_kablo = {
+  tempo: [1.2, 0.5, 1.5, 0.4],
+  kamera: [1.1, 7.6, 9.4, 2, 10.4],
+  kapak: [1, 1.1],
+  kur(m) {
+    const g = new Group();
+    const z0 = ZEM3(m);
+    const k = ct3(g, z0, 0, 8.4, z0 + 1.3, -1);
+    const cab = tel4();
+    const cuff = sil(0.55, 0.9, M.koyu, 0, 0, 0, "y");
+    const bar = [boru4(0.14, M.celik), boru4(0.2, M.govde), boru4(0.2, M.govde)];
+    g.add(cab, cuff, ...bar);
+    return { g, k, cab, cuff, bar, z0 };
+  },
+  poz(m, d, t, e) {
+    const on = 16;
+    govde(m, on, 0.15, 0.2);
+    m.don("spine02", -2);
+    m.bacak(".R", V(-1.1, ayakY(m), 0), V(-0.1, 0, 1), -6 * D);
+    kurek(m, 0, -4);
+    const S = omuz(m, ".L");
+    const Lm = boy(m) * 0.93;
+    const yb = S.y - 1.6;
+    const zb = S.z + Math.sqrt(Math.max(1, Lm * Lm - 2.56 - 1));
+    IKI.forEach(([q, s]) => m.tut(q, V(1.3 * s, yb, zb), V(s, 0, 0), V(0, -0.2, 1), V(0.6 * s, 0.1, -1)));
+    m.yumruk(1);
+    bakis(m, -on * 0.7);
+    const g = kar(2, 36, yum(d)) * D;
+    const [l1, l2] = uz2(m);
+    const H = m.dp("upperleg01.L");
+    const dir = V(0.05, -Math.cos(g), -Math.sin(g));
+    const A6 = H.clone().addScaledVector(dir, (l1 + l2) * 0.992);
+    m.bacak(".L", A6, V(0, -1, 0.2), 0);
+    m.dunyaKoy("foot.L", new Quaternion().setFromAxisAngle(AX2, g + 0.35));
+    bagla4(e.bar[0], V(-1.3, yb - 0.2, zb + 0.15), V(1.3, yb - 0.2, zb + 0.15));
+    bagla4(e.bar[1], V(-1.3, yb - 0.2, zb + 0.15), V(-1.3, yb - 0.2, 8.4 - 0.5));
+    bagla4(e.bar[2], V(1.3, yb - 0.2, zb + 0.15), V(1.3, yb - 0.2, 8.4 - 0.5));
+    const an = m.dp("foot.L");
+    e.cuff.position.copy(an).add(V(0, 0.3, 0));
+    halat23(e.k, e.cab, an.clone().add(V(0.4, 0.2, 0.1)));
+    kuyruk(m, t, 8);
+    sac(m, 0, t);
+  }
+};
+function halat4(k, a) {
+  bagla4(k.hal, a, k.p);
+  const L = a.distanceTo(k.p);
+  k.L0 ??= L;
+  const lift = Math.max(0, L - k.L0);
+  k.sk.position.y = lift;
+  bagla4(k.kb, V(k.x, k.py, k.z), V(k.x, k.top + lift, k.z));
+}
+function koltukPoz(m, e, on, hy, kur = -4) {
+  kalca4(m, on, hy, 0);
+  m.don("spine03", 1);
+  m.don("spine01", 2);
+  for (const [q, sg] of IKI) m.bacak(q, V(1.75 * sg, ayakY(m), m.h("upperleg01.L").z + 4), V(0.2 * sg, 1, 0.3), 9 * sg * D);
+  kurek(m, 0, kur);
+  const lean = Math.abs(on) / 40;
+  const sTop = hy - (m.kiz ? kar(1.15, 0.35, lean) : kar(0.9, 0.35, lean));
+  e.koltuk.position.set(0, sTop - 0.35, 0.8);
+  const [pb, ps] = sirtNok2(m);
+  const u = ps.clone().sub(pb).normalize();
+  const a = pb.clone().addScaledVector(u, -0.6);
+  const b = ps.clone().addScaledVector(u, 2.6);
+  yasla3(e.sirt, a, b, V(0, -1, -1.3), 0.8);
+  e.sirt.position.addScaledVector(V(0, -0.5, -0.86).normalize(), 0.25);
+  bagla4(e.st[3], a.clone().addScaledVector(V(0, -1, 0), 0.5), V(0, e.z0 + 0.1, a.z - 1));
+  bagla4(e.st[4], b.clone().addScaledVector(V(0, -1, 0), 1.5), V(0, e.z0 + 0.1, b.z - 3));
+  bagla4(e.st[0], V(0, sTop - 0.8, 0.8), V(0, e.z0 + 0.1, 0.8));
+  for (const i of [1, 2, 5]) e.st[i].visible = false;
+}
+function levPoz(e, i, sg, P, H, Gx, grip) {
+  const l = e.lv[i];
+  const xl = 3.7;
+  const Pp = V(xl * sg, P.y, P.z);
+  const Hp = V(xl * sg, H.y, H.z);
+  bagla4(l.arm, Pp, Hp);
+  l.cap.position.copy(Pp);
+  bagla4(l.post, V(Pp.x, e.z0 + 0.1, Pp.z), Pp);
+  bagla4(l.cross, Hp, V(Gx * sg, H.y, H.z));
+  if (grip === "v") bagla4(l.grip, V(Gx * sg, H.y - 0.75, H.z), V(Gx * sg, H.y + 0.75, H.z));
+  else bagla4(l.grip, V(Gx * sg, H.y, H.z - 0.75), V(Gx * sg, H.y, H.z + 0.75));
+  const Q = Pp.clone().lerp(Hp, 0.4);
+  bagla4(l.tail, Pp, Q);
+  if (i === 0) halat4(e.k, Q);
+}
+var dip_m = {
+  tempo: [1.4, 0.35, 1.8, 0.4],
+  kamera: [0.8, 6.8, 9.2, 0.8, 10.2],
+  kapak: [1, 0.8],
+  kur: (m) => hareket_a3_default.chest_press.kur(m),
+  poz(m, d, t, e) {
+    const hy = e.hy;
+    koltukPoz(m, e, -8, hy);
+    const S0 = omuz(m, ".L");
+    const L = boy(m) * 0.97;
+    const gy = kar(S0.y - 3.4, S0.y - L, yum(d));
+    IKI.forEach(([q, sg], i) => {
+      const G = V((S0.x + 0.6) * sg, gy, S0.z + 0.3);
+      m.tut(q, G, V(0, 0, -1), V(0.5 * sg, -1, 0), V(0.4 * sg, 0, -1));
+      levPoz(e, i, sg, V(0, S0.y - 2.2, S0.z - 4.6), G, S0.x + 0.6, "h");
+    });
+    m.yumruk(1);
+    kurek(m, kar(2, -10, d), -4);
+    bakis(m, 3);
+    geri2(m, t);
+    sac(m, 10, t);
+  }
+};
+var tri_m = {
+  tempo: [1.3, 0.4, 1.7, 0.4],
+  kamera: [0.9, 6.8, 9.2, 1.4, 10.2],
+  kapak: [1, 0.9],
+  kur(m) {
+    const e = hareket_a3_default.chest_press.kur(m);
+    e.pad = dolgu4(5.8, 6.4, 0.9);
+    e.ppost = boru4(0.32, M.govde);
+    e.g.add(e.pad, e.ppost);
+    return e;
+  },
+  poz(m, d, t, e) {
+    const hy = e.hy;
+    koltukPoz(m, e, -6, hy);
+    const au = 50 * D;
+    const nu = V(0, Math.sin(au), Math.cos(au));
+    const ua = V(0, -Math.cos(au), Math.sin(au));
+    const [l1] = kol3(m);
+    const af = au + kar(112, 8, yum(d)) * D;
+    const yon = V(0, -Math.cos(af), Math.sin(af));
+    const S0 = omuz(m, ".L");
+    IKI.forEach(([q, sg], i) => {
+      const S = omuz(m, q);
+      const { E, p } = elGrip3(m, S, ua.clone().add(V(0.05 * sg, 0, 0)), yon, 0.8);
+      p.x = 1.6 * sg;
+      m.tut(q, p, V(0, -1, 0), yon, V(0.4 * sg, -0.2, -1));
+      levPoz(e, i, sg, V(0, E.y, E.z), p, 1.6, "v");
+    });
+    m.yumruk(1);
+    const a = S0.clone().addScaledVector(ua, -0.2).addScaledVector(nu, -1.15);
+    const b = S0.clone().addScaledVector(ua, l1 + 1.6).addScaledVector(nu, -1.15);
+    yasla3(e.pad, a, b, nu.clone().negate(), 0.9);
+    bagla4(e.ppost, b.clone().addScaledVector(nu, -0.9), V(0, e.z0 + 0.1, b.z + 1.2));
+    bakis(m, 4);
+    geri2(m, t);
+    sac(m, 10, t);
+  }
+};
+var adductor = {
+  ...hareket_a3_default.abductor,
+  poz(m, d, t, e) {
+    hareket_a3_default.abductor.poz(m, 1 - 0.8 * d, t, e);
+    const ph = kar(5, 38, 1 - 0.8 * d) * D;
+    const lo = e.hy - 1.5;
+    IKI.forEach(([q, sg], i) => {
+      const H = m.dp("upperleg01" + q);
+      const dir = V(sg * Math.sin(ph), -0.1, Math.cos(ph)).normalize();
+      const nrm = V(sg * Math.cos(ph), 0, -Math.sin(ph));
+      const c = H.clone().addScaledVector(dir, 2.7).addScaledVector(nrm, -1.45);
+      const l = e.lv[i];
+      l.pad.position.copy(c);
+      const ax0 = V(H.x, lo, H.z);
+      bagla4(l.rod, ax0, V(c.x, lo, c.z));
+      bagla4(l.up, V(c.x, lo, c.z), V(c.x, c.y - 1, c.z));
+      if (i === 0) {
+        const k = e.k;
+        const a = V(c.x, lo, c.z);
+        bagla4(k.hal, a, k.p);
+        const lift = Math.max(0, k.L0 - a.distanceTo(k.p));
+        k.sk.position.y = lift;
+        bagla4(k.kb, V(k.x, k.base, k.z), V(k.x, k.bot + lift, k.z));
+      }
+    });
+  }
+};
+var hack_squat = {
+  tempo: [1.9, 0.3, 1.5, 0.5],
+  kamera: [1, 8.8, 11.6, 1.4, 10.2],
+  kapak: [0.9, 1],
+  kur(m) {
+    const g = new Group();
+    const z0 = ZEM3(m);
+    const e = { g, z0 };
+    e.sirt = dolgu4(5.6, 9.4, 0.9);
+    e.sh = IKI.map(() => dolgu4(1.7, 1.2, 2.2));
+    e.rod = [0, 1, 2, 3, 4, 5].map(() => boru4(0.22, M.govde));
+    e.rail = [0, 1].map(() => boru4(0.3, M.govde));
+    e.plate = kutu(7, 0.5, 5.4, M.govde, 0, 0, 0);
+    e.plate.add(kutu(6.4, 0.12, 4.8, M.lastik, 0, 0.3, 0));
+    e.base = [0, 1].map(() => boru4(0.3, M.govde));
+    g.add(e.sirt, ...e.sh, ...e.rod, ...e.rail, e.plate, ...e.base);
+    return e;
+  },
+  poz(m, d, t, e) {
+    const z0 = ZEM3(m);
+    const phi = 32 * D;
+    const [l1, l2] = uz2(m);
+    const u = V(0, Math.cos(phi), -Math.sin(phi));
+    const nb = V(0, -Math.sin(phi), -Math.cos(phi));
+    const psi = 24 * D;
+    const np = V(0, Math.cos(psi), -Math.sin(psi));
+    const ank = ayakY(m) - z0;
+    const Ax = m.kiz ? 1.8 : 2.1;
+    const S0 = V(0, z0 + 2.6, 4.4);
+    const A6 = S0.clone().addScaledVector(np, ank + 0.3);
+    const th = 0.5 * (l1 + l2) * 0 + 0.972 * (l1 + l2);
+    const th0 = 22 * D;
+    const H0 = V(0, A6.y + Math.cos(th0) * Math.sqrt(th * th - Ax * 0 - 1.2), A6.z - Math.sin(th0) * Math.sqrt(th * th - 1.2));
+    const Lb = Math.sqrt(l1 * l1 + l2 * l2 - 2 * l1 * l2 * Math.cos(76 * D));
+    const Pv = H0.clone().sub(A6);
+    Pv.x = 0;
+    const bq = -2 * Pv.dot(u);
+    const cq = Pv.lengthSq() - (Lb * Lb - (1.1 - Ax) ** 2);
+    const smax = (-bq - Math.sqrt(Math.max(0, bq * bq - 4 * cq))) / 2;
+    const s = Math.abs(smax) * yum(d);
+    const H = H0.clone().addScaledVector(u, -s);
+    kalca4(m, -phi / D, H.y, H.z);
+    m.don("spine03", 2);
+    m.don("spine01", 1);
+    for (const [q, sg] of IKI) {
+      m.bacak(q, V(Ax * sg, A6.y, A6.z), V(0.3 * sg, 0.15, 1), 12 * sg * D);
+      m.dunyaKoy("foot" + q, new Quaternion().setFromAxisAngle(AX2, -psi).premultiply(new Quaternion().setFromAxisAngle(V(0, 1, 0), 12 * sg * D)));
+    }
+    kurek(m, 0, -4);
+    const [pb, ps] = sirtNok2(m);
+    const uu = ps.clone().sub(pb).normalize();
+    const a = pb.clone().addScaledVector(uu, -1.4);
+    const b = ps.clone().addScaledVector(uu, 2.6);
+    yasla3(e.sirt, a, b, V(0, -1, -1.3), 0.9);
+    e.sirt.position.addScaledVector(V(0, -0.5, -0.86).normalize(), 0.3);
+    const R0 = e.sirt.position.clone().addScaledVector(nb, 0.9);
+    for (const [i, sg] of [[0, 1], [1, -1]]) {
+      const lo = R0.clone().addScaledVector(u, -s - 4.5).add(V(3.1 * sg, 0, 0));
+      const hi = R0.clone().addScaledVector(u, 11 - s).add(V(3.1 * sg, 0, 0));
+      lo.x = hi.x = 3.1 * sg;
+      bagla4(e.rail[i], lo, hi);
+      bagla4(e.base[i], V(3.1 * sg, z0 + 0.15, lo.z - 0.5), V(3.1 * sg, lo.y, lo.z));
+      const sp = m.tasi("spine01", 1.9 * sg, 7, 0.1);
+      e.sh[i].position.copy(sp);
+      e.sh[i].quaternion.setFromUnitVectors(V(0, 1, 0), u.clone().negate().multiplyScalar(-1));
+      bagla4(e.rod[i], sp.clone().add(V(0, 0.2, 0)), V(3.1 * sg, sp.y + 0.2, sp.z - 2));
+    }
+    e.plate.position.copy(S0).addScaledVector(np, -0.25);
+    e.plate.quaternion.setFromRotationMatrix(new Matrix4().makeBasis(V(1, 0, 0), np, V(0, 0, 1).cross(V(1, 0, 0)).cross(np).negate()));
+    bagla4(e.rod[2], S0.clone().add(V(2.8, -0.4, -2)), V(2.8, z0 + 0.1, S0.z - 3.5));
+    bagla4(e.rod[3], S0.clone().add(V(-2.8, -0.4, -2)), V(-2.8, z0 + 0.1, S0.z - 3.5));
+    bagla4(e.rod[4], S0.clone().add(V(2.8, -0.4, 1.8)), V(2.8, z0 + 0.1, S0.z + 2.2));
+    bagla4(e.rod[5], S0.clone().add(V(-2.8, -0.4, 1.8)), V(-2.8, z0 + 0.1, S0.z + 2.2));
+    IKI.forEach(([q, sg]) => {
+      const hp = m.tasi("spine01", 3.3 * sg, 2, 0.6);
+      m.tut(q, hp, V(0, -1, 0), V(0, 0, 1), V(0.5 * sg, -0.3, -1));
+    });
+    m.yumruk(1);
+    bakis(m, 28);
+    geri2(m, t);
+    sac(m, 40, t);
+  }
+};
+function kalcaP(m, on, P) {
+  m.don("root", on);
+  const k = V(0, m.h("upperleg01.L").y, m.h("upperleg01.L").z);
+  const r = m.h("root").clone().sub(k).applyAxisAngle(AX2, on * D);
+  m.k.root.position.copy(P.clone().add(r));
+}
+var leg_curl_yat = {
+  tempo: [1.4, 0.4, 1.8, 0.4],
+  kamera: [1.2, 5.4, 8, -1.6, 12.6],
+  kapak: [1, 1.2],
+  kur(m) {
+    const g = new Group();
+    const z0 = ZEM3(m);
+    const e = { g, z0, top: z0 + 4.2 };
+    e.pad = dolgu4(5.2, 0.8, 1);
+    e.post = [0, 1, 2].map(() => boru4(0.3, M.govde));
+    e.kol = [0, 1].map(() => boru4(0.28, M.govde));
+    e.roll = IKI.map(() => sil(0.52, 2.2, M.minder, 0, 0, 0, "x"));
+    e.bar = boru4(0.2, M.celik);
+    e.lpost = IKI.map(() => boru4(0.38, M.koyu));
+    e.gr = IKI.map(() => boru4(0.17, M.celik));
+    e.cab = tel4();
+    g.add(e.pad, ...e.post, ...e.kol, ...e.roll, e.bar, ...e.lpost, ...e.gr, e.cab);
+    e.k = kule3(g, z0, 7.4, -8.4, { h: 12.5 });
+    return e;
+  },
+  poz(m, d, t, e) {
+    const z0 = e.z0;
+    const top = e.top;
+    const [l1, l2] = uz2(m);
+    kalcaP(m, 90, V(0, top + (m.kiz ? 1.45 : 1.55), -0.6));
+    m.don("spine03", -3);
+    kurek(m, 0, -6);
+    const f = kar(4, 100, yum(d)) * D;
+    const sd = V(0, Math.sin(f), -Math.cos(f));
+    const nr = V(0, Math.cos(f), Math.sin(f));
+    let Kn = null;
+    for (const [q, s] of IKI) {
+      const H = m.dp("upperleg01" + q);
+      const K = H.clone().add(V(0.04 * s, -0.1, -1).normalize().multiplyScalar(l1));
+      const A6 = K.clone().addScaledVector(sd, l2 * 0.999);
+      const ax = A6.clone().sub(H).normalize();
+      const pl = K.clone().sub(H);
+      pl.addScaledVector(ax, -pl.dot(ax));
+      m.bacak(q, A6, pl, 0);
+      m.dunyaKoy("foot" + q, new Quaternion().setFromAxisAngle(AX2, Math.PI + f * 0.9 - 0.3));
+      Kn = K;
+    }
+    bakis(m, -46);
+    const zg = 7.2;
+    IKI.forEach(([q, s], i) => {
+      m.tut(q, V(2.5 * s, top - 0.2, zg), V(0, -1, 0), V(0, 0.1, 1), V(0.8 * s, -0.3, -0.2));
+      bagla4(e.gr[i], V(2.5 * s, top - 1, zg), V(2.5 * s, top + 0.6, zg));
+    });
+    m.yumruk(1);
+    const ze = Kn.z + 0.7;
+    e.pad.scale.set(1, 1, zg + 1.3 - ze);
+    e.pad.position.set(0, top - 0.4, (ze + zg + 1.3) / 2);
+    bagla4(e.post[0], V(0, top - 0.8, ze + 1), V(0, z0 + 0.1, ze + 1));
+    bagla4(e.post[1], V(0, top - 0.8, zg), V(0, z0 + 0.1, zg));
+    bagla4(e.post[2], V(0, z0 + 0.2, zg + 0.8), V(0, z0 + 0.2, ze - 2.5));
+    const R = Kn.clone().addScaledVector(sd, l2 * 0.84).addScaledVector(nr, 1.02);
+    R.x = 0;
+    const P = V(3.05, Kn.y - 0.8, Kn.z + 0.2);
+    const Pm = V(-3.05, P.y, P.z);
+    const Rp = R.clone().setX(3.05);
+    const Rm = R.clone().setX(-3.05);
+    bagla4(e.kol[0], P, Rp);
+    bagla4(e.kol[1], Pm, Rm);
+    bagla4(e.bar, Rp, Rm);
+    e.roll[0].position.set(1.65, R.y, R.z);
+    e.roll[1].position.set(-1.65, R.y, R.z);
+    bagla4(e.lpost[0], V(3.45, z0 + 0.1, P.z), V(3.45, P.y, P.z));
+    bagla4(e.lpost[1], V(-3.45, z0 + 0.1, P.z), V(-3.45, P.y, P.z));
+    halat23(e.k, e.cab, P.clone().lerp(Rp, 0.75));
+    kuyruk(m, t, 40);
+    sac(m, -60, t);
+  }
+};
+var nordic = {
+  tempo: [2.2, 0.4, 1.8, 0.4],
+  kamera: [1.2, 6.4, 9.6, 3, 10.8],
+  kapak: [0.7, 1.2],
+  kur(m) {
+    const g = new Group();
+    const z0 = ZEM3(m);
+    const e = { g, z0 };
+    e.pad = dolgu4(6.2, 0.9, 10.5);
+    e.bar = sil(0.55, 4.8, M.minder, 0, 0, 0, "x");
+    e.post = IKI.map(() => kutu(0.5, 1, 0.5, M.govde, 0, 0, 0));
+    e.beam = kutu(7.6, 0.35, 0.6, M.govde, 0, 0, 0);
+    g.add(e.pad, e.bar, ...e.post, e.beam);
+    return e;
+  },
+  poz(m, d, t, e) {
+    const z0 = e.z0;
+    const [l1, l2] = uz2(m);
+    const dd = Math.pow(yum(d), 1.2);
+    const psi = kar(4, 74, dd) * D;
+    const K = V(0, z0 + 1.95, 0);
+    const Hh = K.clone().add(V(0, Math.cos(psi), Math.sin(psi)).multiplyScalar(l1));
+    kalcaP(m, psi / D, Hh);
+    m.don("spine01", kar(0, -3, dd));
+    m.don("spine03", kar(0, 2, dd));
+    for (const [q, s] of IKI) {
+      m.bacak(q, V(1.1 * s, K.y, K.z - l2 * 0.999), V(0, -1, 1), 0);
+      m.dunyaKoy("foot" + q, new Quaternion().setFromAxisAngle(AX2, Math.PI));
+    }
+    kurek(m, kar(0, 4, dd), kar(0, -4, dd));
+    const b = yum(Math.max(0, Math.min(1, (dd - 0.55) / 0.4)));
+    IKI.forEach(([q, s]) => {
+      const S = omuz(m, q);
+      const P0 = m.tasi("spine01", 0.9 * s, 4.7, 2.6);
+      const P1 = V(2.3 * s, z0 + 0.12, S.z + 3.3);
+      const p = P0.clone().lerp(P1, b);
+      const u = V(s, 0, 0.1 * b);
+      const f = V(0, 1 - 0.9 * b, 0.4 + 0.6 * b).normalize();
+      m.tut(q, p, u, f, V(0.7 * s, 0.3, -1));
+    });
+    m.yumruk(0.1 + 0.3 * (1 - b));
+    bakis(m, -psi / D * 0.7);
+    kuyruk(m, t, -psi / D * 0.3);
+    sac(m, -psi / D * 0.5, t);
+    const Az = K.z - l2 * 0.999;
+    e.pad.position.set(0, z0 + 0.45, K.z - 3.8);
+    e.bar.position.set(0, K.y + 1, Az + 0.15);
+    e.beam.position.set(0, K.y + 1 + 0.9, Az + 0.15);
+    e.post[0].scale.y = e.post[1].scale.y = K.y + 2 - z0;
+    e.post[0].position.set(3.6, (K.y + 2 + z0) / 2, Az + 0.15);
+    e.post[1].position.set(-3.6, (K.y + 2 + z0) / 2, Az + 0.15);
+    e.beam.scale.set(0.95, 1, 1);
+  }
+};
+var glute_m = {
+  tempo: [1.4, 0.5, 1.6, 0.4],
+  kamera: [1.1, 7.8, 9.6, 0.6, 10.4],
+  kapak: [1, 1.1],
+  kur(m) {
+    const g = new Group();
+    const z0 = ZEM3(m);
+    const e = { g, z0 };
+    e.pad = dolgu4(4.6, 5, 0.9);
+    e.col = boru4(0.36, M.govde);
+    e.base = boru4(0.3, M.govde);
+    e.plate = kutu(4.6, 4.4, 0.5, M.govde, 0, 0, 0);
+    e.plate.add(kutu(4, 3.8, 0.14, M.lastik, 0, 0, 0.3));
+    e.arm = [boru4(0.3, M.govde), boru4(0.3, M.govde)];
+    e.gr = IKI.map(() => boru4(0.17, M.celik));
+    e.fr = boru4(0.34, M.koyu);
+    g.add(e.pad, e.col, e.base, e.plate, ...e.arm, ...e.gr, e.fr);
+    return e;
+  },
+  poz(m, d, t, e) {
+    const z0 = e.z0;
+    const on = 30;
+    govde(m, on, 0.35, -1);
+    m.don("spine03", -3);
+    m.don("spine01", -3);
+    m.bacak(".R", V(-1.1, ayakY(m), 0.1), V(-0.1, 0, 1), -6 * D);
+    const [l1, l2] = uz2(m);
+    const H = m.dp("upperleg01.L");
+    const gd = kar(-22, 26, yum(d));
+    const kk = kar(0.8, 0.99, yum(d));
+    const dir = V(0.03, -Math.cos(gd * D), -Math.sin(gd * D));
+    const A6 = H.clone().addScaledVector(dir, (l1 + l2) * kk);
+    const pole = V(0.05, 0.1, 1);
+    m.bacak(".L", A6, pole, 0);
+    m.dunyaKoy("foot.L", new Quaternion().setFromAxisAngle(AX2, (78 + gd * 0.4) * D));
+    kurek(m, 0, -4);
+    const c0 = m.tasi("spine01", 0, 2.8, 1.9);
+    const c1 = m.tasi("spine01", 0, 6, 1.9);
+    const f = V(0, -Math.sin(on * D), Math.cos(on * D));
+    yasla3(e.pad, c0, c1, f, 0.9);
+    const pc = e.pad.position.clone().addScaledVector(f, 0.45);
+    const colz = pc.z + 2;
+    bagla4(e.col, pc.clone().addScaledVector(f, -0.4).add(V(0, -1.2, 0.4)), V(0, z0 + 0.1, colz));
+    bagla4(e.base, V(0, z0 + 0.15, -7), V(0, z0 + 0.15, colz));
+    IKI.forEach(([q, s], i) => {
+      const hp = pc.clone().add(V(2.7 * s, 0.1, 0.6));
+      m.tut(q, hp, V(0, -1, 0), V(0, 0, 1), V(0.5 * s, -0.6, -0.3));
+      bagla4(e.gr[i], hp.clone().add(V(0, -0.8, 0)), hp.clone().add(V(0, 0.8, 0)));
+    });
+    m.yumruk(1);
+    bakis(m, -on * 0.7);
+    const pcn = A6.clone().add(V(0, -0.6, -1));
+    e.plate.position.copy(pcn);
+    e.plate.rotation.x = -gd * 0.012;
+    e.fr.position.set(0, 0, 0);
+    e.fr.visible = false;
+    bagla4(e.arm[0], pcn.clone().add(V(-0.4, -0.6, -0.4)), V(1.1, z0 + 1, -7));
+    e.arm[1].visible = false;
+    geri2(m, t);
+    sac(m, -40, t);
+  }
+};
+var A4 = { ters_curl, spider_curl, kickback, farmer, kb_swing, sl_rdl, good_morning, bw_squat, smith_squat, reverse_lunge, step_up, close_grip, jm_press, cable_ters_curl, cable_preacher, cable_curl_ust, bayes_curl, cable_bilek, rope_push, pushdown_tek, cross_tri, cable_kickback, kick_kablo, dip_m, tri_m, adductor, hack_squat, leg_curl_yat, nordic, glute_m };
+var hareket_a6_default = A4;
+
+// src/hareket-a7.js
+var AX3 = V(1, 0, 0);
+var ZEM4 = (m) => m.j.zemin;
+var ORTA3 = (m) => V(0, m.h("upperleg01.L").y, m.h("upperleg01.L").z);
+var dolgu5 = (w, h, d, x = 0, y = 0, z = 0, mat = M.minder) => parca(new RoundedBoxGeometry(w, h, d, 3, Math.min(w, h, d) * 0.4), mat, x, y, z);
+var boru5 = (r, mat = M.celik) => sil(r, 1, mat, 0, 0, 0, "y");
+var tel5 = () => boru5(0.05, M.kablo);
+function bagla5(c, a, b) {
+  const u = b.clone().sub(a);
+  const l = Math.max(u.length(), 1e-3);
+  c.scale.y = l;
+  c.position.copy(a).add(b).multiplyScalar(0.5);
+  c.quaternion.setFromUnitVectors(V(0, 1, 0), u.multiplyScalar(1 / l));
+}
+function yasla4(o, a, b, n, th) {
+  const y = b.clone().sub(a).normalize();
+  const z = n.clone().addScaledVector(y, -n.dot(y)).normalize();
+  const x = y.clone().cross(z);
+  o.quaternion.setFromRotationMatrix(new Matrix4().makeBasis(x, y, z));
+  o.position.copy(a).add(b).multiplyScalar(0.5).addScaledVector(z, th / 2);
+}
+var uz3 = (m) => [m.h("upperleg01.L").distanceTo(m.h("lowerleg01.L")), m.h("lowerleg01.L").distanceTo(m.h("foot.L"))];
+function kalca5(m, on, P) {
+  m.don("root", on);
+  const r = m.h("root").clone().sub(ORTA3(m)).applyAxisAngle(AX3, on * D);
+  m.k.root.position.copy(P.clone().add(r));
+}
+var sirtNok3 = (m) => [m.tasi("root", 0, 1.3, -1.85), m.tasi("spine01", 0, 5.4, -1)];
+function geri3(m, t) {
+  m.don("kuyruk0", 0, 75, 0);
+  for (let i = 1; i < 5; i++) m.don("kuyruk" + i, 0, 8, 6 * Math.sin(t * 1.1 - i * 0.6));
+}
+var yanTut2 = (m, gp, sg) => m.tut(sg > 0 ? ".L" : ".R", gp, V(0, -1, 0), V(0, 0, 1), V(0.5 * sg, -0.3, -1));
+var dikme = (g, x, z, y0, y1, w = 0.5) => g.add(kutu(w, y1 - y0, w, M.govde, x, (y0 + y1) / 2, z), kutu(2.6, 0.3, 0.5, M.govde, x, y0 + 0.15, z));
+var SIRT_L4 = 4.3;
+function sirt3(m, C, phi, ho) {
+  const a = phi * D;
+  const dir = V(0, -Math.sin(a), Math.cos(a));
+  const n = V(0, Math.cos(a), Math.sin(a));
+  const H = C.clone().addScaledVector(dir, SIRT_L4).addScaledVector(n, ho);
+  kalca5(m, -90 + phi, H);
+  return { H, dir, n };
+}
+var ayakDon3 = (m, q, a, yaw = 0) => m.dunyaKoy("foot" + q, new Quaternion().setFromEuler(new Euler(a * D, yaw * D, 0, "YXZ")));
+function kule4(g, z0, x, z, { nk = 4, n = 13, h = 12.5, alt = false } = {}) {
+  const ust = z0 + h;
+  for (const s of [1, -1]) g.add(kutu(0.4, h, 0.5, M.govde, x + s * 1.5, z0 + h / 2, z), sil(0.07, h - 1.2, M.celik, x + s * 0.6, z0 + h / 2, z, "y"));
+  g.add(kutu(3.4, 0.5, 0.7, M.govde, x, ust, z), kutu(4, 0.4, 2.8, M.govde, x, z0 + 0.2, z + 0.5), kutu(2.4, 0.5, 1.4, M.govde, x, ust + 0.5, z));
+  if (alt) g.add(sil(0.5, 0.3, M.koyu, x, z0 + 0.75, z + 1.45), kutu(0.4, 0.4, 1.3, M.govde, x, z0 + 0.6, z + 0.8));
+  else g.add(sil(0.55, 0.3, M.koyu, x, ust - 0.55, z + 0.55));
+  const sk = new Group();
+  for (let i = 0; i < n; i++) (i < nk ? sk : g).add(kutu(2.1, 0.36, 1.1, i % 2 ? M.koyu : M.lastik, x, z0 + 0.9 + (n - 1 - i) * 0.4, z));
+  const kb = tel5();
+  g.add(sk, kb);
+  const ust0 = z0 + 0.9 + (n - 1) * 0.4 + 0.2;
+  return { sk, kb, x, z, alt, p: alt ? V(x, z0 + 0.75, z + 1.45) : V(x, ust - 0.55, z + 0.55), py: ust - 0.55, base: z0 + 0.75, top: ust0, bot: z0 + 0.9 + (n - nk) * 0.4 - 0.2, L0: null };
+}
+function ct4(g, z0, x, z, hp, fz, h = 15.5) {
+  const k = kule4(g, z0, x, z, { h });
+  k.p = V(x, hp, z + fz * 0.9);
+  g.add(kutu(1.2, 0.8, 0.5, M.koyu, x, hp, z + fz * 0.9), sil(0.45, 0.3, M.celik, x, hp, z + fz * 0.9, "x"));
+  return k;
+}
+function halat24(k, c, a) {
+  bagla5(c, a, k.p);
+  const L = a.distanceTo(k.p);
+  k.L0 ??= L;
+  const lift = Math.abs(L - k.L0);
+  k.sk.position.y = lift;
+  bagla5(k.kb, V(k.x, k.py, k.z), V(k.x, k.top + lift, k.z));
+}
+var rope4 = () => ({ c: [0, 1].map(() => boru5(0.1, M.lastik)), j: sil(0.22, 0.5, M.koyu, 0, 0, 0, "y"), kn: [0, 1].map(() => sil(0.3, 0.3, M.koyu, 0, 0, 0, "y")) });
+var addRope3 = (g, r) => g.add(r.j, ...r.c, ...r.kn);
+function ropePoz4(r, J, Gs) {
+  r.j.position.copy(J);
+  Gs.forEach((G, i) => {
+    bagla5(r.c[i], J, G);
+    r.kn[i].position.copy(G);
+  });
+}
+function smithRam(g, z0, z, h = 19, sx = 9.2) {
+  for (const s of [1, -1]) g.add(kutu(0.5, h, 0.7, M.govde, sx * s, z0 + h / 2, z), sil(0.1, h - 0.6, M.celik, (sx - 0.5) * s, z0 + h / 2, z, "y"), kutu(0.5, 0.35, 5, M.govde, sx * s, z0 + 0.18, z + 0.5));
+  g.add(kutu(2 * sx, 0.5, 0.7, M.govde, 0, z0 + h, z), kutu(0.5, 0.5, 5, M.govde, 0, z0 + 0.2, z + 0.5));
+}
+function smithBar(sx = 9.2, dz = 0) {
+  const bar = new Group();
+  bar.add(sil(0.13, 2 * sx, M.celik, 0, 0, 0));
+  if (dz) for (const s of [1, -1]) bar.add(kutu(0.5, 0.5, -dz, M.govde, (sx - 0.7) * s, 0, dz / 2));
+  for (const s of [1, -1]) bar.add(kutu(1.1, 2, 1.4, M.koyu, (sx - 0.7) * s, 0, 0), sil(0.2, 1.2, M.celik, (sx - 1.8) * s, 0, 0));
+  return bar;
+}
+function thrustGovde(m, d, e) {
+  const phi = kar(21, -3, yum(d));
+  const ho = m.kiz ? 0.85 : 0.8;
+  const C = V(0, e.top, -5.8);
+  const r = sirt3(m, C, phi, ho);
+  m.don("spine03", 3);
+  const az = -5.8 + SIRT_L4 + 4.3;
+  for (const [q, s] of IKI) m.bacak(q, V((m.kiz ? 1.5 : 1.8) * s, ayakY(m), az), V(0.15 * s, 1, 0.1), 8 * s * D);
+  kurek(m, -4, -10);
+  bakis(m, kar(10, 18, d));
+  kuyruk(m, 0, 20);
+  if (m.kiz) m.don("sac0", -70, 0, 25);
+  return r;
+}
+function thrustBank(g, z0, top) {
+  g.add(kutu(2.1, 0.55, 4.4, M.minder, 0, top - 0.28, -7.5), kutu(0.5, 0.3, 3.6, M.govde, 0, top - 0.7, -7.5));
+  for (const z of [-5.9, -9.1]) dikme(g, 0, z, z0, top - 0.7);
+}
+var hip_thrust_m = {
+  tempo: [1.3, 0.5, 1.5, 0.3],
+  kamera: [1, 4.6, 6.4, -2.4, 9.8],
+  kapak: [1, 1],
+  kur(m) {
+    const g = new Group();
+    const z0 = ZEM4(m);
+    const top = z0 + 3.9;
+    thrustBank(g, z0, top);
+    const pad = new Group();
+    pad.add(sil(0.62, 3, M.minder, 0, 0, 0), sil(0.15, 8.2, M.celik, 0, 0, 0));
+    g.add(pad);
+    const piv = V(0, z0 + 2.4, -12);
+    const kol4 = IKI.map(() => boru5(0.28, M.govde));
+    const pl = IKI.map(([, s]) => {
+      const p = new Group();
+      p.add(sil(0.2, 1.6, M.celik, 0.6 * s, 0, 0), plaka(2.1, 0.55, M.mavi, 0.3 * s), plaka(1.6, 0.4, M.lastik, 0.8 * s));
+      return p;
+    });
+    g.add(...kol4, ...pl);
+    for (const s of [1, -1]) {
+      dikme(g, 4.1 * s, piv.z, z0, piv.y);
+      g.add(sil(0.5, 0.5, M.koyu, 4.1 * s, piv.y, piv.z));
+    }
+    return { g, pad, top, z0, piv, kol: kol4, pl };
+  },
+  poz(m, d, t, e) {
+    const { H, dir, n } = thrustGovde(m, d, e);
+    const P = H.clone().addScaledVector(n, 1.55).addScaledVector(dir, 0.1);
+    e.pad.position.copy(P);
+    for (const [q, s] of IKI) m.tut(q, P.clone().add(V((m.kiz ? 2.6 : 3) * s, 0, 0)), V(s, 0, 0), V(0, 1, 0.1), V(0.5 * s, -0.5, 1));
+    m.yumruk(1);
+    IKI.forEach(([q, s], i) => {
+      const A6 = V(4.1 * s, P.y, P.z);
+      const B = V(4.1 * s, e.piv.y, e.piv.z);
+      bagla5(e.kol[i], B, A6);
+      e.pl[i].position.copy(A6).lerp(B, 0.82);
+    });
+  }
+};
+var smith_hip = {
+  tempo: [1.3, 0.5, 1.5, 0.3],
+  kamera: [0.45, 4.6, 6.4, -1.8, 10.4],
+  kapak: [1, 1],
+  kur(m) {
+    const g = new Group();
+    const z0 = ZEM4(m);
+    const top = z0 + 3.9;
+    thrustBank(g, z0, top);
+    smithRam(g, z0, 4.3, 14, 10.4);
+    const bar = smithBar(10.4);
+    bar.add(sil(0.62, 3.2, M.koyu, 0, 0, 0));
+    g.add(bar);
+    return { g, bar, top, z0 };
+  },
+  poz(m, d, t, e) {
+    const { H, dir, n } = thrustGovde(m, d, e);
+    const P = H.clone().addScaledVector(n, 1.55).addScaledVector(dir, 0.1);
+    P.z = 4.3;
+    e.bar.position.copy(P);
+    for (const [q, s] of IKI) m.tut(q, P.clone().add(V((m.kiz ? 2.6 : 3) * s, 0, 0)), V(s, 0, 0), V(0, 1, 0.1), V(0.5 * s, -0.5, 1));
+    m.yumruk(1);
+  }
+};
+var kalcaYZ = (m, on, y, z) => govde(m, on, m.h("upperleg01.L").y - y, z - m.h("upperleg01.L").z);
+function topAyak(m, q, s, th, B) {
+  const v = m.h("foot" + q).clone().sub(m.h("toe1-1" + q));
+  const Q = new Quaternion().setFromAxisAngle(V(0, 1, 0), 8 * D * s).multiply(new Quaternion().setFromAxisAngle(AX3, th));
+  return [B.clone().add(v.applyQuaternion(Q)), Q];
+}
+function baldirDur(m, d, top, gen, tek) {
+  const z0 = ZEM4(m);
+  const th = kar(-14, 32, yum(d)) * D;
+  const A6 = IKI.map(([q, s]) => {
+    const tj = m.h("toe1-1" + q);
+    const [a, Q] = topAyak(m, q, s, th, V(gen * s, top + (tj.y - z0), tj.z));
+    return [q, s, a, Q];
+  });
+  govde(m, 1, 0.3 - (A6[0][2].y - ayakY(m)), A6[0][2].z - m.h("foot.L").z);
+  if (tek) m.k.root.position.x += gen - 1.1;
+  m.don("spine02", -1);
+  for (const [q, s, a, Q] of A6) {
+    if (tek && s < 0) continue;
+    m.bacak(q, a, V(0.1 * s, 0, 1), 0);
+    m.dunyaKoy("foot" + q, Q);
+    m.don("toe1-1" + q, -th / D);
+  }
+  kurek(m, -4, -2);
+  return th;
+}
+var calf_tek = {
+  tempo: [1, 0.5, 1.5, 0.4],
+  kamera: [0.9, 8.2, 9.8],
+  kapak: [1, 1.2],
+  kur(m) {
+    const g = new Group();
+    const z0 = ZEM4(m);
+    const top = z0 + 1;
+    const zb = m.h("toe1-1.L").z;
+    g.add(kutu(4.6, 1, 4.2, M.minder, 2.1, top - 0.5, zb + 1.1), kutu(4.8, 0.12, 4.4, M.koyu, 2.1, top + 0.01, zb + 1.1));
+    g.add(kutu(0.5, 15, 0.5, M.govde, -4.2, z0 + 7.5, 1.6), kutu(3, 0.35, 3, M.govde, -4.2, z0 + 0.18, 1.6));
+    return { g, top, z0 };
+  },
+  poz(m, d, t, e) {
+    const gen = 2.1;
+    baldirDur(m, d, e.top, gen, true);
+    const H = m.dp("upperleg01.R");
+    m.bacak(".R", H.clone().add(V(0, -5.9, -4.4)), V(0, 0, 1), 0);
+    ayakDon3(m, ".R", 55);
+    const S = omuz(m, ".R");
+    m.tut(".R", V(-4.2, S.y - 3.3, 1.6), V(0, 1, 0), V(-0.3, 0, 1), V(-0.5, -0.4, -1));
+    const L = boy(m) * 0.985 + 0.5;
+    const S2 = omuz(m, ".L");
+    m.tut(".L", S2.clone().add(V(0.5, -L, 0.15)), V(0, 0, -1), V(0, -1, 0), V(0.6, 0, -1));
+    m.yumruk(1);
+    bakis(m, 0);
+    kuyruk(m, t);
+    sac(m, 0, t);
+  }
+};
+var smith_calf = {
+  tempo: [1, 0.5, 1.5, 0.4],
+  kamera: [0.55, 8.4, 9.8, 0.4, 10.4],
+  kapak: [1, 1.2],
+  kur(m) {
+    const g = new Group();
+    const z0 = ZEM4(m);
+    const top = z0 + 0.95;
+    const zb = m.h("toe1-1.L").z;
+    g.add(kutu(8, 0.95, 4.2, M.minder, 0, top - 0.475, zb + 1.1), kutu(8.2, 0.12, 4.4, M.koyu, 0, top + 0.01, zb + 1.1));
+    smithRam(g, z0, -4.2, 19.5, 10.4);
+    const bar = smithBar(10.4, -3.3);
+    g.add(bar);
+    return { g, bar, top, z0 };
+  },
+  poz(m, d, t, e) {
+    baldirDur(m, d, e.top, m.kiz ? 1.6 : 1.9, false);
+    m.don("spine02", -1);
+    const b = m.tasi("spine01", 0, m.kiz ? 6.35 : 6.3, m.kiz ? -0.92 : -0.98);
+    for (const [q, s] of IKI) m.tut(q, b.clone().add(V((m.kiz ? 2.75 : 3.5) * s, 0, 0)), V(s, 0, 0), V(0.12 * s, 0.9, -0.42), V(0.35 * s, -1, -0.75));
+    m.yumruk(1);
+    e.bar.position.set(0, b.y, -0.9);
+    bakis(m, 0);
+    kuyruk(m, t);
+    sac(m, 0, t);
+  }
+};
+var calf_otur = {
+  tempo: [1.2, 0.5, 1.5, 0.4],
+  kamera: [1, 7.4, 8.6, 1.2, 9.4],
+  kapak: [1, 1],
+  kur(m) {
+    const g = new Group();
+    const z0 = ZEM4(m);
+    const hy = z0 + 5.9;
+    const Yp = z0 + 1.3;
+    g.add(kutu(0.8, 0.4, 14, M.govde, 0, z0 + 0.2, 0.5), kutu(5.4, 0.4, 0.8, M.govde, 0, z0 + 0.2, -3.6), kutu(8, Yp - z0, 3.2, M.minder, 0, (Yp + z0) / 2, 4.1), kutu(8.2, 0.12, 3.3, M.lastik, 0, Yp + 0.06, 4.1));
+    const sirt4 = dolgu5(6.2, 10.4, 0.8);
+    const koltuk2 = dolgu5(5.6, 0.7, 4.4);
+    const pad = dolgu5(5.2, 1.1, 2.6);
+    const kol4 = IKI.map(() => boru5(0.28, M.govde));
+    const kis = IKI.map(() => boru5(0.26, M.govde));
+    const pl = IKI.map(([, s]) => {
+      const p = new Group();
+      p.add(sil(0.2, 1.6, M.celik, 0.6 * s, 0, 0), plaka(1.9, 0.5, M.mavi, 0.3 * s), plaka(1.45, 0.38, M.lastik, 0.75 * s));
+      return p;
+    });
+    const st = [0, 1, 2].map(() => boru5(0.3, M.govde));
+    g.add(sirt4, koltuk2, pad, ...kol4, ...kis, ...pl, ...st);
+    const piv = V(3.6, hy + 2.4, -4.8);
+    for (const s of [1, -1]) {
+      g.add(kutu(0.5, piv.y - z0, 0.5, M.govde, 3.6 * s, (piv.y + z0) / 2, piv.z), kutu(0.5, 0.35, 4, M.govde, 3.6 * s, z0 + 0.18, piv.z + 1), sil(0.45, 0.5, M.koyu, 3.6 * s, piv.y, piv.z));
+    }
+    return { g, sirt: sirt4, koltuk: koltuk2, pad, kol: kol4, kis, pl, st, hy, Yp, z0, piv };
+  },
+  poz(m, d, t, e) {
+    const [l1, l2] = uz3(m);
+    const th = kar(-20, 38, yum(d)) * D;
+    const toe = m.h("toe1-1.L").clone().sub(m.h("foot.L"));
+    const r = toe.clone().applyAxisAngle(AX3, th);
+    const Bz = 4.4;
+    const Ay = e.Yp + (m.kiz ? 0.5 : 0.56) - r.y;
+    const Az = Bz - r.z;
+    const Ky = Ay + Math.sqrt(l2 * l2 - 0.65 * 0.65);
+    const hz = Az - Math.sqrt(l1 * l1 - (Ky - e.hy) ** 2);
+    kalcaYZ(m, 0, e.hy, hz);
+    m.don("spine03", 2);
+    for (const [q, s] of IKI) {
+      m.bacak(q, V(1.75 * s, Ay, Az), V(0.05 * s, 1, 0.3), 0);
+      m.dunyaKoy(`foot${q}`, new Quaternion().setFromAxisAngle(V(0, 1, 0), 6 * D * s).premultiply(new Quaternion().setFromAxisAngle(AX3, th)));
+      m.don("toe1-1" + q, -th / D * 0.9);
+    }
+    kurek(m, 0, -4);
+    const [pb, ps] = sirtNok3(m);
+    const u = ps.clone().sub(pb).normalize();
+    yasla4(e.sirt, pb.clone().addScaledVector(u, -0.6), ps.clone().addScaledVector(u, 2.6), V(0, -1, -1.3), 0.8);
+    e.sirt.position.addScaledVector(V(0, -0.5, -0.86).normalize(), 0.25);
+    const sTop = e.hy - (m.kiz ? 1.15 : 0.9);
+    e.koltuk.position.set(0, sTop - 0.35, hz + 0.8);
+    bagla5(e.st[0], V(0, sTop - 0.8, hz + 0.8), V(0, e.z0 + 0.1, hz + 0.8));
+    bagla5(e.st[1], pb.clone().add(V(0, -0.5, 0)), V(0, e.z0 + 0.1, pb.z - 1));
+    IKI.forEach(([q, sg]) => yanTut2(m, V(3.2 * sg, e.hy + 0.9, hz + 0.4), sg));
+    m.yumruk(1);
+    const pz = Az - 1.4;
+    const py = Ky + 0.35 + 0.6;
+    e.pad.position.set(0, py, pz);
+    IKI.forEach(([q, sg], i) => {
+      const A6 = V(3.6 * sg, py, pz);
+      bagla5(e.kis[i], V(2.5 * sg, py, pz), A6);
+      bagla5(e.kol[i], e.piv.clone().setX(3.6 * sg), A6);
+      e.pl[i].position.copy(A6).lerp(e.piv.clone().setX(3.6 * sg), 0.55);
+    });
+    bakis(m, 0);
+    geri3(m, t);
+    sac(m, 40, t);
+    e.st[2].visible = false;
+  }
+};
+var r452 = V(0, Math.SQRT1_2, Math.SQRT1_2);
+var w452 = V(0, Math.SQRT1_2, -Math.SQRT1_2);
+var calf_press = {
+  tempo: [1.2, 0.5, 1.6, 0.4],
+  kamera: [1, 8, 11.4, 1.4, 11.5],
+  kapak: [1, 1.15],
+  kur(m) {
+    const g = new Group();
+    const z0 = ZEM4(m);
+    const [l1, l2] = uz3(m);
+    const hy = z0 + 3.4;
+    const bx = m.kiz ? 2.1 : 2.3;
+    const dx = bx - 1.1;
+    const s1 = Math.sqrt((0.985 * (l1 + l2)) ** 2 - dx * dx);
+    const C0 = V(0, hy, 0).addScaledVector(r452, s1 + 0.6).addScaledVector(w452, -2.8);
+    for (const s of [1, -1]) {
+      const bo = boru5(0.34, M.govde);
+      bagla5(bo, C0.clone().addScaledVector(r452, -9).add(V(3.45 * s, 0, 0)), C0.clone().addScaledVector(r452, 7).add(V(3.45 * s, 0, 0)));
+      g.add(bo);
+      for (const t of [-6, 0, 6]) {
+        const P = C0.clone().addScaledVector(r452, t).add(V(3.45 * s, 0, 0));
+        const l = boru5(0.2, M.koyu);
+        bagla5(l, P, V(P.x, z0 + 0.1, P.z));
+        g.add(l);
+      }
+    }
+    for (const t of [-6, 0, 6]) g.add(kutu(8, 0.3, 0.5, M.koyu, 0, z0 + 0.15, C0.z + t * Math.SQRT1_2));
+    const sl = new Group();
+    sl.add(dolgu5(7, 7, 0.5, 0, 0, 0.25, M.govde), dolgu5(5.6, 5.6, 0.14, 0, 0, -0.04, M.lastik));
+    for (const s of [1, -1]) {
+      sl.add(kutu(0.9, 0.9, 3.4, M.koyu, 3.45 * s, -3.3, 1.6), sil(0.22, 2.4, M.celik, 4.4 * s, -1.4, 3.3, "x"));
+      sl.add(plaka(2.25, 0.62, M.mavi, 4.7 * s).translateY(-1.4).translateZ(3.3), plaka(1.75, 0.42, M.lastik, 5.35 * s).translateY(-1.4).translateZ(3.3));
+    }
+    g.add(sl);
+    const sirt4 = dolgu5(6.2, 10.4, 0.8);
+    const koltuk2 = dolgu5(5.6, 0.7, 4.8);
+    const st = [0, 1, 2, 3].map(() => boru5(0.28, M.govde));
+    g.add(sirt4, koltuk2, ...st);
+    return { g, sl, sirt: sirt4, koltuk: koltuk2, st, hy, bx, s1, z0 };
+  },
+  poz(m, d, t, e) {
+    const on = -40;
+    const hy = e.hy;
+    kalca5(m, on, V(0, hy, 0));
+    m.don("spine03", 4);
+    m.don("spine01", 3);
+    const eps = kar(4, 48, yum(d)) * D;
+    let B = null;
+    for (const [q, sg] of IKI) {
+      const A6 = V(e.bx * sg, hy + r452.y * e.s1, r452.z * e.s1);
+      m.bacak(q, A6, V(0.28 * sg, 0.7, -0.7), 0);
+      const Q = new Quaternion().setFromAxisAngle(r452, 9 * sg * D).multiply(new Quaternion().setFromAxisAngle(AX3, -135 * D + eps));
+      m.dunyaKoy("foot" + q, Q);
+      const v = m.h("toe1-1" + q).clone().sub(m.h("foot" + q));
+      B = A6.clone().add(v.applyQuaternion(Q));
+    }
+    kurek(m, 0, -6);
+    const [pb, ps] = sirtNok3(m);
+    const u = ps.clone().sub(pb).normalize();
+    const a = pb.clone().addScaledVector(u, -0.6);
+    const b = ps.clone().addScaledVector(u, 2.6);
+    yasla4(e.sirt, a, b, V(0, -1, -1.3), 0.8);
+    e.sirt.position.addScaledVector(V(0, -0.5, -0.86).normalize(), 0.25);
+    e.koltuk.position.set(0, hy - 0.72, 0.9);
+    const pc = V(0, B.y, B.z).addScaledVector(r452, 0.12).addScaledVector(w452, 2.3);
+    e.sl.position.copy(pc);
+    e.sl.quaternion.setFromRotationMatrix(new Matrix4().makeBasis(AX3, w452, r452));
+    IKI.forEach(([q, sg], i) => {
+      const gp = V(3 * sg, hy + 0.8, 0.4);
+      yanTut2(m, gp, sg);
+      bagla5(e.st[i], V(gp.x, hy - 1.2, gp.z), V(gp.x, hy + 1.5, gp.z));
+    });
+    m.yumruk(1);
+    bakis(m, -on * 0.9);
+    geri3(m, t);
+    sac(m, 40, t);
+    bagla5(e.st[2], a.clone().addScaledVector(V(0, -1, 0), 0.4), V(0, e.z0 + 0.1, a.z - 1.2));
+    bagla5(e.st[3], b.clone().addScaledVector(V(0, -1, 0), 1), V(0, e.z0 + 0.1, b.z - 3.4));
+  }
+};
+function yerSirt3(m, ust = 0, phi = 0, C = V(0, ZEM4(m), -4.6)) {
+  const { H } = sirt3(m, C, phi, m.kiz ? 0.85 : 0.8);
+  m.don("spine03", 3);
+  m.don("spine01", m.kiz ? 12 : 4);
+  if (ust) {
+    m.don("spine04", ust * 0.12);
+    m.don("spine03", ust * 0.2);
+    m.don("spine02", ust * 0.4);
+    m.don("spine01", ust * 0.28);
+  }
+  m.don("kuyruk0", -60, -70, 0);
+  if (m.kiz) m.don("sac0", -70, 0, 25);
+  kurek(m, -4, -8);
+  return H;
+}
+var hollow = {
+  tempo: [1.2, 2.2, 1.2, 0.5],
+  kamera: [0.9, 4.2, 6, -0.4, 9.6],
+  kapak: [0.7, 0.9],
+  kur: () => ({ g: new Group() }),
+  poz(m, d, t, e) {
+    const z0 = ZEM4(m);
+    const dd = yum(d);
+    const titre = d > 0.95 ? Math.sin(t * 9) * 0.35 : 0;
+    const H = yerSirt3(m, kar(18, 36, dd) + titre);
+    const L = (m.h("upperleg01.L").distanceTo(m.h("lowerleg01.L")) + m.h("lowerleg01.L").distanceTo(m.h("foot.L"))) * 0.985;
+    const g = kar(38, 20, dd) * D;
+    for (const [q, s] of IKI) {
+      const Hp = V(1.1 * s, H.y, H.z);
+      m.bacak(q, Hp.clone().add(V(-0.7 * s, Math.sin(g) * L, Math.cos(g) * L)), V(0, Math.cos(g), -Math.sin(g) - 0.01), 0);
+      ayakDon3(m, q, -(90 + g / D) + 40, 0);
+    }
+    const Lb = boy(m) * 0.985 + 0.85;
+    for (const [q, s] of IKI) {
+      const S = omuz(m, q);
+      const a = kar(24, 14, dd) * D;
+      const dir = V(-0.05 * s, Math.sin(a), -Math.cos(a)).normalize();
+      m.tut(q, S.clone().addScaledVector(dir, Lb), V(0, 0, 1), dir, V(0.5 * s, 0.1, 0.3));
+    }
+    m.yumruk(0.5);
+    bakis(m, kar(20, 30, dd));
+  }
+};
+var russian = {
+  tempo: [0.9, 0.2, 0.9, 0.2],
+  kamera: [0.9, 4.6, 6.4, 1.6, 9.2],
+  kapak: [0.5, 1.1],
+  kur: () => ({ g: new Group() }),
+  poz(m, d, t, e) {
+    const z0 = ZEM4(m);
+    const tw = kar(-1, 1, yum(d));
+    const [l1, l2] = uz3(m);
+    const H0 = V(0, z0 + (m.kiz ? 1.45 : 1.35), 0);
+    kalca5(m, -36, H0);
+    m.don("spine03", 4);
+    m.don("spine01", 6);
+    for (const [i, a] of [["spine04", 10], ["spine03", 16], ["spine02", 16], ["spine01", 14]]) m.don(i, 0, tw * a);
+    kurek(m, -3, -2);
+    for (const [q, s] of IKI) {
+      const K = m.dp("upperleg01" + q).add(V(0.15 * s, Math.sin(48 * D) * l1, Math.cos(48 * D) * l1));
+      const A6 = K.clone().add(V(0, -Math.sin(28 * D) * l2, Math.cos(28 * D) * l2 * 0.999));
+      m.bacak(q, A6, V(0.1 * s, 1, 0.2), 0);
+      ayakDon3(m, q, 30);
+    }
+    const q1 = m.dq("spine01");
+    const P = m.tasi("spine01", 0, 4.6, m.kiz ? 3.3 : 3.5);
+    const ux = V(1, 0, 0).applyQuaternion(q1);
+    const fw = V(0, 0, 1).applyQuaternion(q1);
+    for (const [q, s] of IKI) m.tut(q, P.clone().addScaledVector(ux, 0.45 * s), V(0, 1, 0).applyQuaternion(q1), fw.clone().addScaledVector(ux, -0.7 * s), V(0.5 * s, -0.7, 0.2).applyQuaternion(q1));
+    m.yumruk(0.7);
+    bakis(m, 28);
+    m.don("kuyruk0", -50, 0, 0);
+    if (m.kiz) m.don("sac0", -50, 0, 20);
+  }
+};
+var ab_wheel = {
+  tempo: [1.8, 0.5, 1.6, 0.4],
+  kamera: [1.2, 4.6, 6.2, 1.6, 11.4],
+  kapak: [0.5, 1.2],
+  kur(m) {
+    const g = new Group();
+    const z0 = ZEM4(m);
+    g.add(dolgu5(5.4, 0.3, 4.4, 0, z0 + 0.15, -4.6, M.minder));
+    const w = new Group();
+    w.add(sil(1, 0.9, M.koyu, 0, 0, 0), sil(0.55, 1, M.celik, 0, 0, 0), sil(0.13, 4.2, M.celik, 0, 0, 0), sil(0.2, 1.1, M.lastik, 1.75, 0, 0), sil(0.2, 1.1, M.lastik, -1.75, 0, 0));
+    g.add(w);
+    return { g, w, z0 };
+  },
+  poz(m, d, t, e) {
+    const z0 = ZEM4(m);
+    const [l1, l2] = uz3(m);
+    const dd = yum(d);
+    const Kp = V(0, z0 + 0.85, -4.6);
+    const al = kar(20, 62, dd) * D;
+    const H = Kp.clone().add(V(0, Math.cos(al) * l1, Math.sin(al) * l1));
+    const be = al / D + kar(50, 14, dd);
+    kalca5(m, be, H);
+    m.don("spine03", kar(-2, -4, d));
+    m.don("spine02", kar(-1, 0, d));
+    for (const [q, s] of IKI) {
+      m.bacak(q, V(1 * s, Kp.y, Kp.z - l2 * 0.999), V(0, -1, 0.5), 0);
+      ayakDon3(m, q, 180);
+    }
+    kurek(m, kar(0, 4, d), kar(4, 10, d));
+    const L = boy(m) * 0.985 + 0.75;
+    const S = omuz(m, ".L");
+    const dy = Math.min(S.y - (z0 + 1), L * 0.97);
+    const Wp = V(0, z0 + 1, S.z + Math.sqrt(Math.max(0.5, L * L - dy * dy - 1.2)));
+    for (const [q, s] of IKI) m.tut(q, V(1.75 * s, Wp.y, Wp.z), V(s, 0, 0), V(0, -0.5, 1), V(0.5 * s, 1, -0.5));
+    m.yumruk(1);
+    e.w.position.copy(Wp);
+    e.w.rotation.x = -Wp.z / 1;
+    bakis(m, -be * 0.5);
+    kuyruk(m, t, -be * 0.3);
+    sac(m, -be * 0.3, t);
+  }
+};
+var decline_situp = {
+  tempo: [1.5, 0.3, 1.6, 0.4],
+  kamera: [1, 7, 7.8, 1, 9.6],
+  kapak: [1, 1],
+  kur(m) {
+    const g = new Group();
+    const z0 = ZEM4(m);
+    const dl = 25 * D;
+    const ub = V(0, Math.sin(dl), Math.cos(dl));
+    const nb = V(0, Math.cos(dl), -Math.sin(dl));
+    const Cb = V(0, z0 + 5.4, 0);
+    const pad = dolgu5(2.3, 0.7, 12.8);
+    pad.position.copy(Cb).addScaledVector(ub, -2.9).addScaledVector(nb, -0.35);
+    pad.quaternion.setFromRotationMatrix(new Matrix4().makeBasis(AX3, nb, ub));
+    g.add(pad);
+    const c = V(0, 0, 0);
+    const bo = [0, 1, 2].map(() => boru5(0.3, M.govde));
+    g.add(...bo);
+    bagla5(bo[0], Cb.clone().addScaledVector(ub, 2.4).addScaledVector(nb, -0.9), V(0, z0 + 0.1, 3.6));
+    bagla5(bo[1], Cb.clone().addScaledVector(ub, -6.2).addScaledVector(nb, -0.9), V(0, z0 + 0.1, -5.6));
+    g.add(kutu(4.4, 0.3, 0.5, M.govde, 0, z0 + 0.15, 3.6), kutu(4.4, 0.3, 0.5, M.govde, 0, z0 + 0.15, -5.6), kutu(5.6, 0.3, 0.5, M.govde, 0, z0 + 0.15, 9.4));
+    const fz = 9.2;
+    const fy = Cb.y + fz * Math.tan(dl) + 0.4;
+    g.add(kutu(0.5, fy - z0 - 0.1, 0.5, M.govde, 3, (fy + z0) / 2, fz), kutu(0.5, fy - z0 - 0.1, 0.5, M.govde, -3, (fy + z0) / 2, fz));
+    const r1 = sil(0.55, 5.4, M.minder, 0, 0, 0);
+    const r2 = sil(0.55, 5.4, M.minder, 0, 0, 0);
+    g.add(r1, r2);
+    return { g, Cb, ub, nb, dl, z0, r1, r2, fz };
+  },
+  poz(m, d, t, e) {
+    const dd = yum(d);
+    const ho = m.kiz ? 0.6 : 0.55;
+    const H = e.Cb.clone().addScaledVector(e.nb, ho).addScaledVector(e.ub, 0.2);
+    const on = kar(-(90 + e.dl / D), 8, dd);
+    const curl = kar(0, 26, yum(Math.min(1, d * 1.5)));
+    kalca5(m, on, H);
+    m.don("spine04", curl * 0.12);
+    m.don("spine03", curl * 0.2 + 3);
+    m.don("spine02", curl * 0.4);
+    m.don("spine01", curl * 0.28);
+    kurek(m, -2, -6);
+    const dir = V(0, Math.sin(e.dl + 0.2), Math.cos(e.dl + 0.2));
+    let A6 = null;
+    for (const [q, s] of IKI) {
+      A6 = H.clone().addScaledVector(dir, 7);
+      A6.x = 1.3 * s;
+      m.bacak(q, A6, V(0.1 * s, 1, 0.1), 0);
+      ayakDon3(m, q, -e.dl / D - 10);
+    }
+    e.r1.position.set(0, A6.y + 1.15, A6.z - 0.1);
+    e.r2.position.set(0, A6.y + 0.6, A6.z + 1.7);
+    const hq = m.dq("head");
+    for (const [q, s] of IKI) {
+      const E = m.tasi("head", 1.45 * s, 8, 0);
+      m.tut(q, E, V(0, 1, 0).applyQuaternion(hq), V(-0.35 * s, 0.25, -1).applyQuaternion(hq), V(s * 1, 0.1, 0.2));
+    }
+    m.yumruk(0.15);
+    bakis(m, curl * 0.5);
+    m.don("kuyruk0", -50, -70, 0);
+  }
+};
+function rig3(m, y, gx) {
+  const g = new Group();
+  const z0 = ZEM4(m);
+  const px = gx + 4.2;
+  const pz = -6.2;
+  g.add(sil(0.15, 2 * px + 1, M.celik, 0, y, 0));
+  for (const s of [1, -1]) {
+    g.add(kutu(0.5, y - z0 + 0.5, 0.5, M.govde, s * px, (y + z0) / 2 - 0.25, pz), kutu(0.5, 0.35, 5, M.govde, s * px, z0 + 0.18, pz + 1.2), kutu(0.45, 0.45, -pz + 0.5, M.govde, s * px, y - 0.1, pz / 2));
+    const br = kutu(0.3, 0.3, 7, M.govde, s * px, z0 + (y - z0) * 0.5, pz + 2.2);
+    br.rotation.x = -0.6;
+    g.add(br);
+  }
+  return g;
+}
+function bacakAsil3(m, fi, psi) {
+  const [l1, l2] = uz3(m);
+  for (const [q, s] of IKI) {
+    const H = m.dp("upperleg01" + q);
+    const K = H.clone().add(V(0, -Math.cos(fi * D), Math.sin(fi * D)).multiplyScalar(l1));
+    const A6 = K.clone().add(V(0, -Math.cos(psi * D), Math.sin(psi * D)).multiplyScalar(l2 * 0.999));
+    A6.x = H.x;
+    const mid = H.clone().add(A6).multiplyScalar(0.5);
+    m.bacak(q, A6, K.clone().sub(mid).add(V(0, 0, 0.05)), 6 * s * D);
+    m.dunyaKoy("foot" + q, new Quaternion().setFromAxisAngle(AX3, 40 * D));
+  }
+}
+var hanging_knee = {
+  tempo: [1.3, 0.4, 1.5, 0.4],
+  kamera: [0.6, 11.2, 11.8],
+  kapak: [1, 0.6],
+  kur(m) {
+    const bar_y = ZEM4(m) + 21;
+    return { g: rig3(m, bar_y, m.kiz ? 2.2 : 2.8), bar_y };
+  },
+  poz(m, d, t, e) {
+    const gx = m.kiz ? 2.2 : 2.8;
+    const L = boy(m) * 0.99 + 0.95;
+    const dd = yum(d);
+    govde(m, kar(-2, 14, dd), 0, 0);
+    m.don("spine02", kar(0, 10, dd));
+    m.don("spine01", kar(0, 6, dd));
+    kurek(m, 6, 0);
+    const S = omuz(m, ".L");
+    m.k.root.position.add(V(0, e.bar_y - L - S.y, kar(0, -0.5, dd) - S.z));
+    bacakAsil3(m, kar(-5, 108, dd), kar(-9, -24, dd));
+    for (const [q, s] of IKI) m.tut(q, V(gx * s, e.bar_y, 0), V(s, 0, 0), V(0, 1, -0.2), V(0.3 * s, -1, 0.1));
+    m.yumruk(1);
+    bakis(m, kar(0, -10, dd));
+    kuyruk(m, t, 20);
+    sac(m, kar(0, 8, dd), t);
+  }
+};
+function yanKule(g, z0, x0, hp, oz = 0, h = 15.5) {
+  const tw = new Group();
+  tw.position.set(x0, 0, oz);
+  tw.rotation.y = x0 > 0 ? -Math.PI / 2 : Math.PI / 2;
+  tw.updateMatrix();
+  g.add(tw);
+  const k = ct4(tw, z0, 0, 0, hp, 1, h);
+  const cab = tel5();
+  tw.add(cab);
+  k.tw = tw;
+  k.cab = cab;
+  k.inv = tw.matrix.clone().invert();
+  return k;
+}
+var yanHalat = (k, a) => halat24(k, k.cab, a.clone().applyMatrix4(k.inv));
+var onHalat = (k, cab, a) => halat24(k, cab, a);
+function tutBar(m, G, u) {
+  const S = omuz(m, ".L");
+  const a = G.clone().sub(S).normalize();
+  const f = a.clone();
+  for (const [q, s] of IKI) m.tut(q, G.clone().addScaledVector(u, 0.55 * s), u.clone().multiplyScalar(s), f, V(0.6 * s, -0.4, -0.6));
+}
+var kisaTutacak = (uzun = 2.6) => {
+  const h = new Group();
+  h.add(sil(0.13, uzun, M.celik, 0, 0, 0), sil(0.18, uzun * 0.55, M.lastik, 0, 0, 0), kutu(0.3, 0.3, 0.3, M.celik, uzun / 2 + 0.2, 0, 0));
+  return h;
+};
+function basEl(m, q, s) {
+  const hq = m.dq("head");
+  m.tut(q, m.tasi("head", 1.45 * s, 8, 0), V(0, 1, 0).applyQuaternion(hq), V(-0.35 * s, 0.25, -1).applyQuaternion(hq), V(s * 1, 0.1, 0.2));
+}
+var destekDirek = (g, z0, x, z) => g.add(kutu(0.5, 15, 0.5, M.govde, x, z0 + 7.5, z), kutu(3, 0.35, 3, M.govde, x, z0 + 0.18, z));
+var pull_through = {
+  tempo: [1.9, 0.25, 1.2, 0.5],
+  kamera: [1.15, 8.8, 9.4, -1.6, 11.4],
+  kapak: [1, 1.15],
+  kur(m) {
+    const g = new Group();
+    const z0 = ZEM4(m);
+    const k = ct4(g, z0, 0, -9.6, z0 + 1.3, 1);
+    const r = rope4();
+    addRope3(g, r);
+    const cab = tel5();
+    g.add(cab);
+    return { g, k, r, cab, z0 };
+  },
+  poz(m, d, t, e) {
+    const on = kar(2, m.kiz ? 66 : 62, d);
+    rdlGovde(m, on, d);
+    const S = omuz(m, ".L");
+    const Hp = m.dp("upperleg01.L");
+    const L = boy(m) * 0.985 + 0.9;
+    const Gs = [];
+    for (const [q, s] of IKI) {
+      const G = V(0.6 * s, Hp.y - kar(0.9, 2.2, d), Hp.z + kar(1.7, -0.6, d));
+      const v = G.clone().sub(S.clone().setX(S.x * s));
+      if (v.length() > L) G.copy(S.clone().setX(S.x * s)).addScaledVector(v.normalize(), L);
+      m.tut(q, G, V(s, 0, 0), V(0, -1, 0.1), V(0.6 * s, 0.1, -1));
+      Gs.push(G);
+    }
+    m.yumruk(1);
+    bakis(m, -on * 0.4);
+    const J = Gs[0].clone().add(Gs[1]).multiplyScalar(0.5).add(V(0, -0.2, -1.1));
+    ropePoz4(e.r, J, Gs);
+    onHalat(e.k, e.cab, J);
+    kuyruk(m, t, -on * 0.5);
+    sac(m, -on * 0.75, t);
+  }
+};
+var cable_rdl = {
+  tempo: [1.9, 0.25, 1.2, 0.5],
+  kamera: [1.15, 8.8, 9.4, 2.2, 11.8],
+  kapak: [1, 1.15],
+  kur(m) {
+    const g = new Group();
+    const z0 = ZEM4(m);
+    const k = ct4(g, z0, 0, 10.4, z0 + 1.3, -1);
+    const bar = new Group();
+    bar.add(sil(0.13, 5.4, M.celik, 0, 0, 0), sil(0.19, 1.3, M.lastik, 1.5, 0, 0), sil(0.19, 1.3, M.lastik, -1.5, 0, 0));
+    g.add(bar);
+    const cab = tel5();
+    g.add(cab);
+    return { g, k, bar, cab, z0 };
+  },
+  poz(m, d, t, e) {
+    const on = kar(2, m.kiz ? 72 : 68, d);
+    rdlGovde(m, on, d);
+    const S = omuz(m, ".L");
+    const gx = m.kiz ? 1.7 : 2.1;
+    const L = boy(m) * 0.985 + 0.95;
+    const z = bacakOnu(m, S.y - Math.sqrt(Math.max(1, L * L - (gx - S.x) ** 2)), S, 0.95);
+    const y = S.y - Math.sqrt(Math.max(1, L * L - (gx - S.x) ** 2 - (z - S.z) ** 2));
+    for (const [q, s] of IKI) m.tut(q, V(gx * s, y, z), V(s, 0, 0), V(0, -1, 0), V(0.6 * s, 0.1, -1));
+    m.yumruk(1);
+    e.bar.position.set(0, y, z);
+    bakis(m, -on * 0.4);
+    onHalat(e.k, e.cab, V(0, y, z + 0.2));
+    kuyruk(m, t, -on * 0.5);
+    sac(m, -on * 0.75, t);
+  }
+};
+var cable_squat = {
+  tempo: [1.9, 0.25, 1.2, 0.55],
+  kamera: [0.75, 8.6, 8.8, 1.8, 10.8],
+  kapak: [1, 0.75],
+  kur(m) {
+    const g = new Group();
+    const z0 = ZEM4(m);
+    const k = ct4(g, z0, 0, 10.6, z0 + 1.3, -1);
+    const x = dambil(1.15);
+    x.rotation.z = Math.PI / 2;
+    const ds = new Group();
+    ds.add(x);
+    g.add(ds);
+    const cab = tel5();
+    g.add(cab);
+    return { g, k, ds, cab, z0 };
+  },
+  poz(m, d, t, e) {
+    const on = kar(2, 27, yum(d));
+    const H = m.h("upperleg01.L").y - ayakY(m);
+    govde(m, on, kar(0.22, H - 3.4, d), 0);
+    m.don("spine02", kar(-1, -3, d));
+    const c = m.tasi("spine01", 0, 4.6, 0);
+    m.k.root.position.z += 0.55 - c.z + kar(0, -0.5, d);
+    for (const [q, s] of IKI) m.bacak(q, V((m.kiz ? 1.95 : 2.15) * s, ayakY(m), -0.1), V(kar(0.25, 0.5, d) * s, 0, 1), 17 * s * D);
+    kurek(m, 0, 3);
+    const p = m.tasi("spine01", 0, 4.75, m.kiz ? 2.35 : 2.5);
+    for (const [q, s] of IKI) m.tut(q, p.clone().add(V(0.62 * s, 0.5, 0)), V(0.25 * s, 0.1, 1), V(0.12 * s, 1, 0.15), V(0.25 * s, -1, 0.1));
+    m.yumruk(0.55);
+    bakis(m, -on * 0.7);
+    e.ds.position.copy(p);
+    e.ds.rotation.x = on * 0.4 * D;
+    onHalat(e.k, e.cab, p.clone().add(V(0, -0.4, 0.8)));
+    kuyruk(m, t, -on * 0.35);
+    sac(m, -on * 0.4, t);
+  }
+};
+function bacakKablo(ic) {
+  return {
+    tempo: [1.3, 0.4, 1.5, 0.4],
+    kamera: [0.5, 7.4, 9, 0, 13.4],
+    kapak: [1, 0.5],
+    kur(m) {
+      const g = new Group();
+      const z0 = ZEM4(m);
+      const k = yanKule(g, z0, ic ? 12 : -12, z0 + 1.3, 5);
+      destekDirek(g, z0, -4.4, 1);
+      const cuff = sil(0.7, 0.9, M.minder, 0, 0, 0, "y");
+      g.add(cuff);
+      return { g, k, cuff, z0 };
+    },
+    poz(m, d, t, e) {
+      const dd = yum(d);
+      const ph = (ic ? kar(32, -14, dd) : kar(3, 34, dd)) * D;
+      const L = (m.h("upperleg01.L").distanceTo(m.h("lowerleg01.L")) + m.h("lowerleg01.L").distanceTo(m.h("foot.L"))) * 0.985;
+      govde(m, 0, 0.1, 0);
+      m.k.root.position.x -= (ic ? 0.25 : 0.55) * (ic ? 1 - d : d);
+      m.don("spine02", 0, 0, ic ? 0 : -1.5 * d);
+      const H = m.dp("upperleg01.L");
+      const A6 = H.clone().add(V(Math.sin(ph) * L, -Math.cos(ph) * L, ic ? kar(0.3, 1, Math.min(1, d * 1.6)) : 0));
+      m.bacak(".L", A6, V(0.1, 0, 1), 0);
+      m.dunyaKoy("foot.L", new Quaternion().setFromAxisAngle(V(0, 0, 1), -ph).premultiply(new Quaternion()));
+      m.bacak(".R", V(-1.5, ayakY(m), 0), V(-0.1, 0, 1), -6 * D);
+      kurek(m, -3, -2);
+      const S = omuz(m, ".R");
+      m.tut(".R", V(-4.4, S.y - 3.2, 1), V(0, 1, 0), V(-0.3, 0, 1), V(-0.5, -0.4, -1));
+      const S2 = omuz(m, ".L");
+      m.tut(".L", S2.clone().add(V(1.5, -boy(m) * 0.8, 0.5)), V(0, 0, -1), V(0.5, -1, 0), V(0.6, 0, -1));
+      m.yumruk(0.5);
+      bakis(m, 0);
+      kuyruk(m, t);
+      sac(m, 0, t);
+      const an = m.dp("foot.L");
+      const dir = an.clone().sub(m.dp("lowerleg01.L")).normalize();
+      e.cuff.position.copy(an).addScaledVector(dir, -0.35);
+      e.cuff.quaternion.setFromUnitVectors(V(0, 1, 0), dir);
+      yanHalat(e.k, an.clone().addScaledVector(dir, -0.35));
+    }
+  };
+}
+var cable_abduct = bacakKablo(false);
+var cable_adduct = bacakKablo(true);
+function kesme(hp, yuksek) {
+  return {
+    tempo: [1.3, 0.3, 1.5, 0.4],
+    kamera: [0.4, 7, 8.6, 0, 12.6],
+    kapak: [1, 0.4],
+    kur(m) {
+      const g = new Group();
+      const z0 = ZEM4(m);
+      const k = yanKule(g, z0, -11, z0 + hp, 0.6);
+      const h = kisaTutacak();
+      g.add(h);
+      return { g, k, h, z0 };
+    },
+    poz(m, d, t, e) {
+      const dd = yum(d);
+      const yaw = kar(-36, 36, dd);
+      const flex = yuksek ? kar(4, 26, dd) : kar(26, 2, dd);
+      govde(m, flex * 0.5, kar(yuksek ? 0.25 : 0.9, yuksek ? 0.9 : 0.25, dd), 0);
+      m.k.root.position.x += kar(-0.3, 0.3, dd);
+      ayakta(m, 2.1, 14, 0);
+      m.don("spine04", flex * 0.12, yaw * 0.1);
+      m.don("spine03", flex * 0.2, yaw * 0.25);
+      m.don("spine02", flex * 0.3, yaw * 0.35);
+      m.don("spine01", flex * 0.2, yaw * 0.3);
+      kurek(m, 0, 2);
+      const S = omuz(m, ".L");
+      const S2 = omuz(m, ".R");
+      const C = S.clone().add(S2).multiplyScalar(0.5);
+      const L = boy(m) * 0.95 + 0.6;
+      const p0 = V(-3.6, C.y + (yuksek ? 2.6 : -4.4), C.z + 1.6);
+      const p1 = V(3.6, C.y + (yuksek ? -4.6 : 2.6), C.z + 1.4);
+      const G = p0.clone().lerp(p1, dd);
+      const v = G.clone().sub(C);
+      if (v.length() > L) G.copy(C).addScaledVector(v.normalize(), L);
+      const a = G.clone().sub(C).normalize();
+      const u = a.clone().cross(V(0, 0, 1)).normalize();
+      if (u.x < 0) u.negate();
+      tutBar(m, G, u);
+      m.yumruk(1);
+      e.h.position.copy(G);
+      e.h.quaternion.setFromUnitVectors(V(1, 0, 0), u);
+      bakis(m, -4);
+      kuyruk(m, t, 10);
+      sac(m, 0, t);
+      yanHalat(e.k, G.clone().addScaledVector(u, -1.5));
+    }
+  };
+}
+var wood = kesme(15, true);
+var wood_alt = kesme(1.3, false);
+var pallof = {
+  tempo: [1.3, 0.8, 1.3, 0.4],
+  kamera: [1, 6.6, 8.2, 1.4, 12.6],
+  kapak: [1, 1],
+  kur(m) {
+    const g = new Group();
+    const z0 = ZEM4(m);
+    const k = yanKule(g, z0, -11, 4.4, 0.4);
+    const h = new Group();
+    h.add(sil(0.13, 2.2, M.celik, 0, 0, 0), sil(0.18, 1.2, M.lastik, 0, 0, 0));
+    g.add(h);
+    return { g, k, h, z0 };
+  },
+  poz(m, d, t, e) {
+    const dd = yum(d);
+    govde(m, 3, 0.45, 0);
+    ayakta(m, 1.9, 14, 0);
+    m.don("spine02", -1);
+    kurek(m, 0, kar(-2, 6, dd));
+    const S = omuz(m, ".L");
+    const L = boy(m) * 0.985 + 0.7;
+    const el = V(0, 4.5, 0);
+    const C = m.tasi("spine01", 0, 4.5, 2.4);
+    const G = V(0, C.y, C.z + (L - 2.4) * dd * 0.98 + 0);
+    G.z = kar(C.z, S.z + L * 0.96, dd);
+    G.y = kar(C.y, S.y - 0.9, dd);
+    for (const [q, s] of IKI) m.tut(q, G.clone().add(V(0.5 * s, 0, 0)), V(s, 0, 0), V(0, 0.15, 1), V(0.4 * s, -1, -0.2));
+    m.yumruk(1);
+    e.h.position.copy(G);
+    e.h.rotation.set(0, 0, Math.PI / 2);
+    bakis(m, 0);
+    kuyruk(m, t, 5);
+    sac(m, 0, t);
+    yanHalat(e.k, G.clone().add(V(-0.6, 0, 0)));
+  }
+};
+function yanEgil(kablo) {
+  const sg = kablo ? -1 : 1;
+  const q = sg > 0 ? ".L" : ".R";
+  return {
+    tempo: [1.5, 0.3, 1.6, 0.4],
+    kamera: [0.2, 8.4, 9.2, 0, kablo ? 13.6 : 9.2],
+    kapak: [1, 0.2],
+    kur(m) {
+      const g = new Group();
+      const z0 = ZEM4(m);
+      const e = { g, z0 };
+      if (kablo) {
+        e.k = yanKule(g, z0, 12 * sg, z0 + 1.3, 0);
+        e.h = new Group();
+        e.h.add(sil(0.13, 1.7, M.celik, 0, 0, 0, "z"), sil(0.18, 1, M.lastik, 0, 0, 0, "z"));
+        g.add(e.h);
+      } else {
+        e.db = dambil(0.9);
+        g.add(e.db);
+      }
+      return e;
+    },
+    poz(m, d, t, e) {
+      const dd = yum(d);
+      govde(m, 0, 0.1, 0);
+      ayakta(m, m.kiz ? 1.5 : 1.85, 10, 0);
+      const b = -sg * kar(2, 36, dd);
+      m.don("spine04", 0, 0, b * 0.15);
+      m.don("spine03", 0, 0, b * 0.25);
+      m.don("spine02", 0, 0, b * 0.3);
+      m.don("spine01", 0, 0, b * 0.3);
+      m.k.root.position.x -= sg * kar(0, 0.5, dd);
+      kurek(m, -3, -2);
+      const L = boy(m) * 0.985 + 0.7;
+      const S = omuz(m, q);
+      m.tut(q, S.clone().add(V(0.35 * sg, -L, 0.1)), V(0, 0, -1), V(0, -1, 0), V(0.6 * sg, 0, -1));
+      basEl(m, sg > 0 ? ".R" : ".L", -sg);
+      m.yumruk(1);
+      m.yumruk(0.15, sg > 0 ? ".R" : ".L");
+      const w = m.dp("wrist" + q, m.el(q).g.clone());
+      if (e.db) {
+        e.db.position.copy(w);
+        e.db.quaternion.setFromUnitVectors(V(1, 0, 0), V(0, 0, -1));
+      } else {
+        e.h.position.copy(w);
+        yanHalat(e.k, w.clone().add(V(0.9 * sg, -0.1, 0)));
+      }
+      bakis(m, 0);
+      kuyruk(m, t);
+      sac(m, 0, t);
+    }
+  };
+}
+var cable_yan = yanEgil(true);
+var yan_egilme = yanEgil(false);
+function cokGovde(m, d, on, alcal) {
+  govde(m, on, alcal, 0);
+  m.don("spine02", kar(-1, -3, d));
+  const c = m.tasi("spine01", 0, 4.6, 0);
+  m.k.root.position.z += 0.55 - c.z + kar(0, -0.5, d);
+}
+var smith_split = {
+  tempo: [1.9, 0.35, 1.5, 0.45],
+  kamera: [0.55, 8.4, 9.8, -0.8, 10.8],
+  kapak: [1, 0.55],
+  kur(m) {
+    const g = new Group();
+    const z0 = ZEM4(m);
+    smithRam(g, z0, -4.8, 19.5, 10.4);
+    const bar = smithBar(10.4, -3.3);
+    g.add(bar);
+    return { g, bar, z0 };
+  },
+  poz(m, d, t, e) {
+    const z0 = ZEM4(m);
+    const Hz = -0.5;
+    const on = kar(4, 10, d);
+    const hy = z0 + kar(8, 5.3, yum(d)) + (m.kiz ? -0.1 : 0);
+    kalca5(m, on, V(0, hy, Hz));
+    m.don("spine03", kar(0, -3, d));
+    m.don("spine01", kar(0, -3, d));
+    m.bacak(".L", V(1.1, ayakY(m), Hz + 3.8), V(0.1, 0, 1), 6 * D);
+    m.bacak(".R", V(-1, z0 + 1.25, -5), V(0, -1, 0.1), 0);
+    ayakDon3(m, ".R", 62);
+    m.don("toe1-1.R", -48);
+    kurek(m, 1, -8);
+    const b = m.tasi("spine01", 0, m.kiz ? 6.35 : 6.3, m.kiz ? -0.92 : -0.98);
+    for (const [q, s] of IKI) m.tut(q, b.clone().add(V((m.kiz ? 2.75 : 3.5) * s, 0, 0)), V(s, 0, 0), V(0.12 * s, 0.9, -0.42), V(0.35 * s, -1, -0.75));
+    m.yumruk(1);
+    e.bar.position.copy(b);
+    bakis(m, -on * 0.7);
+    kuyruk(m, t, -on * 0.35);
+    sac(m, -on * 0.4, t);
+  }
+};
+var belt_squat = {
+  tempo: [1.9, 0.25, 1.3, 0.5],
+  kamera: [0.85, 10.2, 11.6, -1.2, 11.2],
+  kapak: [1, 0.85],
+  kur(m) {
+    const g = new Group();
+    const z0 = ZEM4(m);
+    const pH = 3;
+    for (const s of [1, -1]) g.add(kutu(3.6, pH, 6.4, M.govde, 2.6 * s, z0 + pH / 2, 0.4), kutu(3.4, 0.14, 6.2, M.lastik, 2.6 * s, z0 + pH + 0.07, 0.4));
+    g.add(kutu(0.5, 0.4, 14, M.govde, 0, z0 + 0.2, -3));
+    const gy = z0 + pH + 10.4;
+    const gr = IKI.map(([, s]) => {
+      const p = boru5(0.17, M.celik);
+      g.add(p, kutu(0.5, gy - z0, 0.5, M.govde, 3.6 * s, (gy + z0) / 2, -4.2), kutu(0.5, 0.5, 8, M.govde, 3.6 * s, gy, -0.2), kutu(0.5, 0.4, 5, M.govde, 3.6 * s, z0 + 0.2, -4.2), kutu(0.9, 0.4, 0.5, M.govde, 3.35 * s, gy, 3.6));
+      return p;
+    });
+    const belt = sil(2.1, 1, M.minder, 0, 0, 0, "y");
+    belt.scale.z = 0.8;
+    const zincir = boru5(0.12, M.koyu);
+    const kol4 = boru5(0.3, M.govde);
+    const pl = IKI.map(([, s]) => {
+      const p = new Group();
+      p.add(sil(0.2, 1.6, M.celik, 0.6 * s, 0, 0), plaka(1.9, 0.5, M.mavi, 0.3 * s), plaka(1.45, 0.38, M.lastik, 0.75 * s));
+      return p;
+    });
+    g.add(belt, zincir, kol4, ...pl);
+    return { g, gr, belt, zincir, kol: kol4, pl, pH, z0 };
+  },
+  poz(m, d, t, e) {
+    const on = kar(3, 20, yum(d));
+    const H = m.h("upperleg01.L").y - ayakY(m);
+    cokGovde(m, d, on, kar(0.22, H - 3.4, d));
+    m.k.root.position.y += e.pH;
+    for (const [q, s] of IKI) m.bacak(q, V((m.kiz ? 1.95 : 2.15) * s, ayakY(m) + e.pH, -0.1), V(kar(0.25, 0.5, d) * s, 0, 1), 17 * s * D);
+    kurek(m, 0, 3);
+    IKI.forEach(([q, s], i) => {
+      const gp = V(3.1 * s, e.z0 + e.pH + 9, 3.4);
+      yanTut2(m, gp, s);
+      bagla5(e.gr[i], gp.clone().add(V(0, -1.6, 0)), gp.clone().add(V(0, 1.6, 0)));
+    });
+    m.yumruk(1);
+    bakis(m, -on * 0.6);
+    const hj = m.dp("upperleg01.L");
+    const hp = V(0, hj.y + 0.5, hj.z + 0.15);
+    e.belt.position.copy(hp);
+    e.belt.rotation.x = on * 0.3 * D;
+    const A6 = V(0, e.z0 + 1 + (hp.y - (e.z0 + e.pH + 4.8)) * 0.35, hp.z);
+    bagla5(e.zincir, hp.clone().add(V(0, -0.5, 0)), A6);
+    const P = V(0, e.z0 + 1.2, -4);
+    const u = A6.clone().sub(P).normalize();
+    const T0 = P.clone().addScaledVector(u, -4.2);
+    bagla5(e.kol, T0, A6);
+    IKI.forEach(([, s], i) => e.pl[i].position.copy(T0));
+    kuyruk(m, t, -on * 0.35);
+    sac(m, -on * 0.4, t);
+  }
+};
+var pendulum = {
+  tempo: [1.9, 0.3, 1.4, 0.5],
+  kamera: [0.9, 9, 10.4, -1.6, 11.6],
+  kapak: [1, 0.9],
+  kur(m) {
+    const g = new Group();
+    const z0 = ZEM4(m);
+    const P = V(0, z0 + 2.2, -18.2);
+    const pad = IKI.map(() => dolgu5(2.2, 1.2, 3));
+    const kol4 = IKI.map(() => boru5(0.28, M.govde));
+    const sap = IKI.map(() => boru5(0.17, M.celik));
+    const plat = dolgu5(7.2, 0.9, 6.6, 0, 0, 0, M.govde);
+    const lastik = kutu(6.6, 0.1, 6, M.lastik, 0, 0, 0);
+    const boom = boru5(0.4, M.govde);
+    const pl = IKI.map(([, s]) => {
+      const p = new Group();
+      p.add(sil(0.2, 1.6, M.celik, 0.6 * s, 0, 0), plaka(2.1, 0.55, M.mavi, 0.3 * s), plaka(1.6, 0.4, M.lastik, 0.8 * s));
+      return p;
+    });
+    g.add(...pad, ...kol4, ...sap, plat, lastik, boom, ...pl, kutu(0.5, 0.4, 10, M.govde, 2.9, z0 + 0.2, -10), kutu(0.5, 0.4, 10, M.govde, -2.9, z0 + 0.2, -10));
+    g.add(kutu(0.5, 4.6, 0.7, M.govde, 3.1, z0 + 2.3, -11.5), kutu(0.5, 4.6, 0.7, M.govde, -3.1, z0 + 2.3, -11.5));
+    return { g, pad, kol: kol4, sap, plat, lastik, boom, pl, P, z0 };
+  },
+  poz(m, d, t, e) {
+    const R = 21;
+    const pose = (dz2) => {
+      m.sifirla();
+      const on2 = kar(3, 22, yum(d));
+      const H = m.h("upperleg01.L").y - ayakY(m);
+      govde(m, on2, kar(0.22, H - 3.4, d), 0);
+      m.don("spine02", kar(-1, -3, d));
+      m.k.root.position.z += dz2;
+      for (const [q, s] of IKI) m.bacak(q, V((m.kiz ? 1.95 : 2.15) * s, ayakY(m), -0.1 + dz2), V(kar(0.25, 0.5, d) * s, 0, 1), 17 * s * D);
+      kurek(m, 1, 2);
+      return on2;
+    };
+    let on = pose(0);
+    const sh = (sg) => m.tasi("spine01", 1.9 * sg, 5.6, 0.2);
+    const dy = sh(1).y + 1 - e.P.y;
+    const dz = e.P.z + Math.sqrt(R * R - dy * dy) - sh(1).z;
+    on = pose(dz);
+    const ps = [];
+    IKI.forEach(([q, s], i) => {
+      const p = sh(s);
+      p.y += 0.55;
+      e.pad[i].position.copy(p);
+      ps.push(p);
+      const hold = V(3.1 * s, p.y - 1.2, p.z - 0.4);
+      bagla5(e.kol[i], V(3.1 * s, e.P.y, e.P.z), hold);
+      const gp = V(3.1 * s, p.y - 2.4, p.z + 1.2);
+      bagla5(e.sap[i], gp.clone().add(V(0, -1.4, 0)), gp.clone().add(V(0, 1.4, 0)));
+      bagla5(e.kol[i], V(3.1 * s, e.P.y, e.P.z), V(3.1 * s, p.y - 0.5, p.z - 0.3));
+      yanTut2(m, gp, s);
+    });
+    m.yumruk(1);
+    bakis(m, -on * 0.6);
+    const pc = V(0, e.P.y - 0.5, dz - 0.1);
+    e.plat.position.set(0, e.z0 + 0.45, dz - 0.1);
+    e.lastik.position.set(0, e.z0 + 0.95, dz - 0.1);
+    const tail = V(0, e.P.y, e.P.z);
+    bagla5(e.boom, V(0, e.z0 + 0.45, e.plat.position.z - 3), V(0, e.P.y, e.P.z));
+    e.pl.forEach((p, i) => p.position.set(0, e.P.y, e.P.z - 1.2 + (i ? -0.9 : 0)));
+    kuyruk(m, t, -on * 0.35);
+    sac(m, -on * 0.4, t);
+  }
+};
+function koltukKur(g, z0) {
+  g.add(kutu(0.8, 0.4, 14, M.govde, 0, z0 + 0.2, 1), kutu(6.4, 0.4, 0.8, M.govde, 0, z0 + 0.2, 7.6), kutu(5.4, 0.4, 0.8, M.govde, 0, z0 + 0.2, -3.6));
+  const sirt4 = dolgu5(6.2, 10.4, 0.8);
+  const koltuk2 = dolgu5(5.6, 0.7, 4.4);
+  const st = [0, 1, 2].map(() => boru5(0.3, M.govde));
+  g.add(sirt4, koltuk2, ...st);
+  return { g, sirt: sirt4, koltuk: koltuk2, st, z0 };
+}
+function koltukPoz2(m, e, hy, hz, arka) {
+  const sTop = hy - (m.kiz ? 1.15 : 0.9);
+  e.koltuk.position.set(0, sTop - 0.35, hz + 0.8);
+  bagla5(e.st[0], V(0, sTop - 0.8, hz + 0.8), V(0, e.z0 + 0.1, hz + 0.8));
+  let a;
+  let b;
+  if (arka === true) {
+    const [pb, ps] = sirtNok3(m);
+    const u = ps.clone().sub(pb).normalize();
+    a = pb.clone().addScaledVector(u, -0.6);
+    b = ps.clone().addScaledVector(u, 2.6);
+  } else {
+    a = V(0, hy - 0.8, hz - 1.6);
+    b = V(0, hy + 6, hz - 2.3);
+  }
+  yasla4(e.sirt, a, b, V(0, -1, -1.3), 0.8);
+  e.sirt.position.addScaledVector(V(0, -0.5, -0.86).normalize(), 0.25);
+  bagla5(e.st[1], a.clone().addScaledVector(V(0, -1, 0), 0.5), V(0, e.z0 + 0.1, a.z - 1));
+  bagla5(e.st[2], b.clone().addScaledVector(V(0, -1, 0), 1.5), V(0, e.z0 + 0.1, b.z - 3));
+}
+var ayakOtur2 = (m, e, hz) => {
+  for (const [q, s] of IKI) m.bacak(q, V(1.75 * s, e.z0 + m.h("foot.L").y - ZEM4(m), hz + 4), V(0.2 * s, 1, 0.3), 9 * s * D);
+};
+function kolKavus(m) {
+  const q = m.dq("spine01");
+  for (const [h, s] of IKI) {
+    const p = m.tasi("spine01", -1.45 * s, 5.1, 2.35 + (s < 0 ? 0.55 : 0));
+    m.tut(h, p, V(-0.35 * s, -0.9, 0).applyQuaternion(q), V(-0.9 * s, 0.35, 0).applyQuaternion(q), V(0.2 * s, -0.5, 1).applyQuaternion(q));
+  }
+  m.yumruk(0.15);
+}
+function sirtEgri(m, a) {
+  m.don("spine04", a * 0.12);
+  m.don("spine03", a * 0.2);
+  m.don("spine02", a * 0.4);
+  m.don("spine01", a * 0.28);
+}
+var back_ext_m = {
+  tempo: [1.6, 0.4, 1.7, 0.4],
+  kamera: [1, 7.4, 8.8, 1.2, 9.8],
+  kapak: [1, 1],
+  kur(m) {
+    const g = new Group();
+    const z0 = ZEM4(m);
+    const e = koltukKur(g, z0);
+    e.hy = z0 + 5.9;
+    e.th = dolgu5(5, 1, 3);
+    e.kol = IKI.map(() => boru5(0.28, M.govde));
+    g.add(e.th, ...e.kol);
+    for (const s of [1, -1]) dikme(g, 3.4 * s, 3.4, z0, e.hy + 2);
+    e.g = g;
+    return e;
+  },
+  poz(m, d, t, e) {
+    const dd = yum(d);
+    const on = kar(40, -4, dd);
+    kalcaYZ(m, on, e.hy, 0);
+    sirtEgri(m, kar(14, -6, dd));
+    kurek(m, 0, kar(6, 0, dd));
+    ayakOtur2(m, e, 0);
+    const [pb, ps] = sirtNok3(m);
+    const u = ps.clone().sub(pb).normalize();
+    yasla4(e.sirt, pb.clone().addScaledVector(u, 1.2), ps.clone().addScaledVector(u, 2.6), V(0, -1, -1.3), 0.8);
+    e.sirt.scale.set(0.9, 0.5, 1);
+    const hj = m.dp("upperleg01.L");
+    const pv = V(3.4, e.hy + 0.6, hj.z - 0.6);
+    IKI.forEach(([q, s], i) => bagla5(e.kol[i], V(3.4 * s, pv.y, pv.z), V(3.1 * s, e.sirt.position.y - 0.2, e.sirt.position.z - 0.5)));
+    koltukPoz2(m, e, e.hy, 0, "sabit");
+    e.sirt.visible = true;
+    e.sirt.position.copy(ps).addScaledVector(V(0, 0, -1), 1);
+    yasla4(e.sirt, pb.clone().addScaledVector(u, 1.2), ps.clone().addScaledVector(u, 2.6), V(0, -1, -1.3), 0.8);
+    e.st[1].visible = e.st[2].visible = false;
+    e.th.position.set(0, e.hy + 1.2, 3);
+    kolKavus(m);
+    bakis(m, -on * 0.5);
+    geri3(m, t);
+    sac(m, 40, t);
+  }
+};
+var ab_m = {
+  tempo: [1.5, 0.4, 1.7, 0.4],
+  kamera: [1, 7.2, 8.6, 1.6, 9.8],
+  kapak: [1, 1],
+  kur(m) {
+    const g = new Group();
+    const z0 = ZEM4(m);
+    const e = koltukKur(g, z0);
+    e.hy = z0 + 5.6;
+    e.pad = dolgu5(5, 2.6, 1);
+    e.kol = IKI.map(() => boru5(0.28, M.govde));
+    e.sap = IKI.map(() => boru5(0.17, M.celik));
+    const pl = IKI.map(([, s]) => {
+      const p = new Group();
+      p.add(sil(0.2, 1.6, M.celik, 0.6 * s, 0, 0), plaka(1.9, 0.5, M.mavi, 0.3 * s), plaka(1.45, 0.38, M.lastik, 0.75 * s));
+      return p;
+    });
+    e.pl = pl;
+    g.add(e.pad, ...e.kol, ...e.sap, ...pl);
+    for (const s of [1, -1]) dikme(g, 3.8 * s, 4.2, z0, e.hy + 0.4);
+    return e;
+  },
+  poz(m, d, t, e) {
+    const dd = yum(d);
+    kalcaYZ(m, kar(-2, 20, dd), e.hy, 0);
+    sirtEgri(m, kar(2, 38, dd));
+    m.don("neck01", kar(0, 6, dd));
+    kurek(m, 0, kar(0, 8, dd));
+    ayakOtur2(m, e, 0);
+    koltukPoz2(m, e, e.hy, 0, "sabit");
+    const pc = m.tasi("spine01", 0, 5.6, 2.55);
+    e.pad.position.copy(pc);
+    e.pad.quaternion.copy(m.dq("spine01"));
+    IKI.forEach(([q, s], i) => {
+      const gp = V(3.1 * s, pc.y + 0.2, pc.z + 0.4);
+      yanTut2(m, gp, s);
+      bagla5(e.sap[i], gp.clone().add(V(0, -1.4, 0)), gp.clone().add(V(0, 1.4, 0)));
+      const pv = V(3.8 * s, e.hy + 0.4, 4.2);
+      bagla5(e.kol[i], pv, V(3.1 * s, pc.y - 0.6, pc.z + 0.2));
+      e.pl[i].position.copy(pv).lerp(V(3.1 * s, pc.y - 0.6, pc.z + 0.2), 0.45);
+    });
+    m.yumruk(1);
+    bakis(m, kar(0, -14, dd));
+    geri3(m, t);
+    sac(m, 40, t);
+  }
+};
+var rotary_m = {
+  tempo: [1.5, 0.4, 1.5, 0.4],
+  kamera: [0.6, 7.6, 8.6, 0.4, 10.2],
+  kapak: [1, 0.6],
+  kur(m) {
+    const g = new Group();
+    const z0 = ZEM4(m);
+    const e = koltukKur(g, z0);
+    e.hy = z0 + 5.9;
+    e.pad = IKI.map(() => dolgu5(1.1, 4.4, 1.7));
+    e.kol = IKI.map(() => boru5(0.26, M.govde));
+    e.diz = IKI.map(() => dolgu5(1, 2.4, 3));
+    g.add(...e.pad, ...e.kol, ...e.diz);
+    g.add(kutu(1.2, e.hy - z0 + 8.4, 1, M.govde, 0, (e.hy + 8.4 + z0) / 2, -4.2), sil(0.7, 0.5, M.koyu, 0, e.hy + 8.4, -4.2, "y"));
+    return e;
+  },
+  poz(m, d, t, e) {
+    const dd = yum(d);
+    const tw = kar(-40, 40, dd);
+    kalcaYZ(m, 1, e.hy, 0);
+    for (const [i, a] of [["spine04", 0.15], ["spine03", 0.25], ["spine02", 0.3], ["spine01", 0.3]]) m.don(i, 0, tw * a);
+    kurek(m, 0, -2);
+    ayakOtur2(m, e, 0);
+    koltukPoz2(m, e, e.hy, 0, "sabit");
+    kolKavus(m);
+    const q1 = m.dq("spine01");
+    IKI.forEach(([q, s], i) => {
+      const p = m.tasi("spine01", 3.55 * s, 4.7, 0.6);
+      e.pad[i].position.copy(p);
+      e.pad[i].quaternion.copy(q1);
+      bagla5(e.kol[i], V(0, e.hy + 5.6, -4.2), p.clone().add(V(0, 0.5, -0.6)));
+      e.diz[i].position.set(2.75 * s, e.hy + 0.2, 2.6);
+    });
+    bakis(m, -tw * 0.2);
+    geri3(m, t);
+    sac(m, 40, t);
+  }
+};
+var leg_curl_ayak = {
+  tempo: [1.3, 0.4, 1.6, 0.4],
+  kamera: [1.2, 8.6, 9.6, 1.4, 11],
+  kapak: [0.1, 1.2],
+  kur(m) {
+    const g = new Group();
+    const z0 = ZEM4(m);
+    g.add(kutu(8, 0.4, 5, M.govde, 0, z0 + 0.2, 6.6), kutu(1.6, 15, 1, M.govde, 0, z0 + 7.5, 7.6));
+    const tp = dolgu5(4.8, 5.4, 1.2);
+    const gr = IKI.map(() => boru5(0.17, M.celik));
+    const ga = IKI.map(([, s]) => kutu(0.5, 0.5, 4.8, M.govde, 2.6 * s, z0 + 12.6, 5.2));
+    const kol4 = [boru5(0.26, M.govde), boru5(0.26, M.govde), boru5(0.26, M.govde)];
+    const rol = sil(0.62, 2.2, M.minder, 0, 0, 0);
+    const pl = new Group();
+    pl.add(sil(0.2, 1.6, M.celik, 0.6, 0, 0), plaka(1.9, 0.5, M.mavi, 0.3), plaka(1.45, 0.38, M.lastik, 0.75));
+    const post = kutu(0.5, 1, 0.5, M.govde, 0, 0, 0);
+    g.add(tp, ...gr, ...ga, ...kol4, rol, pl, post, kutu(0.5, 0.4, 5, M.govde, 3.2, z0 + 0.2, -1.4));
+    return { g, tp, gr, kol: kol4, rol, pl, post, z0 };
+  },
+  poz(m, d, t, e) {
+    const dd = yum(d);
+    const f = kar(6, 108, dd) * D;
+    const [l1, l2] = uz3(m);
+    govde(m, 8, 0.1, -0.5);
+    m.don("spine02", -2);
+    kurek(m, 0, -2);
+    const H = m.dp("upperleg01.L");
+    const K = H.clone().add(V(0.15, -Math.cos(6 * D) * l1, -Math.sin(6 * D) * l1));
+    const sd = V(0, -Math.cos(f), -Math.sin(f));
+    const A6 = K.clone().addScaledVector(sd, l2 * 0.999);
+    m.bacak(".L", A6, K.clone().sub(H.clone().add(A6).multiplyScalar(0.5)).add(V(0, 0, 0.05)), 0);
+    m.dunyaKoy("foot.L", new Quaternion().setFromAxisAngle(AX3, f + 12 * D));
+    m.bacak(".R", V(-1.5, ayakY(m), -0.5), V(-0.1, 0, 1), -6 * D);
+    e.tp.position.set(0, H.y - 0.3, H.z + 1.65);
+    IKI.forEach(([q, s], i) => {
+      const gp = V(2.6 * s, H.y + 4.2, 3);
+      yanTut2(m, gp, s);
+      bagla5(e.gr[i], gp.clone().add(V(0, -1.4, 0)), gp.clone().add(V(0, 1.4, 0)));
+    });
+    m.yumruk(1);
+    const back = V(0, Math.sin(f), -Math.cos(f));
+    const R = A6.clone().addScaledVector(sd, -0.6).addScaledVector(back, 0.95);
+    R.x = 1.1;
+    e.rol.position.copy(R);
+    const Pv = V(3.2, K.y, K.z);
+    bagla5(e.kol[0], V(1.9, R.y, R.z), V(3.2, R.y, R.z));
+    bagla5(e.kol[1], V(3.2, R.y, R.z), Pv);
+    const T0 = Pv.clone().add(Pv.clone().sub(V(3.2, R.y, R.z)).multiplyScalar(0.9));
+    bagla5(e.kol[2], Pv, T0);
+    e.pl.position.copy(T0).lerp(Pv, 0.2);
+    bagla5(e.post, V(3.2, e.z0 + 0.1, Pv.z), Pv);
+    bakis(m, -4);
+    kuyruk(m, t);
+    sac(m, 0, t);
+  }
+};
+var ghd = {
+  tempo: [1.6, 0.5, 1.8, 0.4],
+  kamera: [1.3, 6.8, 7.8, -0.8, 12.4],
+  kapak: [1, 1.3],
+  kur(m) {
+    const g = new Group();
+    const z0 = ZEM4(m);
+    const [l1, l2] = uz3(m);
+    const L = (l1 + l2) * 0.995;
+    const hy = z0 + 10.6;
+    const az = -L - 0.2;
+    g.add(dolgu5(5.4, 1.1, 3.6, 0, hy - 1.6, -3), kutu(1, hy - 2.3 - z0, 1, M.govde, 0, (hy - 2.3 + z0) / 2, -3), kutu(5.4, 0.4, 5, M.govde, 0, z0 + 0.2, -3));
+    g.add(kutu(5.4, 3.4, 0.5, M.lastik, 0, hy - 0.2, az - 1), kutu(0.7, hy + 1.5 - z0, 0.7, M.govde, 2.9, (hy + 1.5 + z0) / 2, az - 1.4), kutu(0.7, hy + 1.5 - z0, 0.7, M.govde, -2.9, (hy + 1.5 + z0) / 2, az - 1.4));
+    g.add(kutu(0.5, 0.4, 5, M.govde, 2.9, z0 + 0.2, az - 1), kutu(0.5, 0.4, 5, M.govde, -2.9, z0 + 0.2, az - 1), kutu(0.5, 0.4, 14, M.govde, 0, z0 + 0.2, -6.5));
+    g.add(sil(0.55, 5, M.minder, 0, hy + 1.35, az + 0.6));
+    return { g, hy, az, L, z0 };
+  },
+  poz(m, d, t, e) {
+    const dd = yum(d);
+    const on = kar(176, 92, dd);
+    kalca5(m, on, V(0, e.hy, 0));
+    sirtEgri(m, kar(-4, 0, dd));
+    m.don("spine03", kar(0, -5, dd));
+    for (const [q, s] of IKI) {
+      m.bacak(q, V(1.1 * s, e.hy - 0.05, e.az), V(0.05 * s, 1, 0), 0);
+      ayakDon3(m, q, 90);
+    }
+    kurek(m, 2, 2);
+    kolKavus(m);
+    bakis(m, kar(40, 10, dd));
+    m.don("kuyruk0", 20, 0, 0);
+  }
+};
+var reverse_hyper = {
+  tempo: [1.5, 0.5, 1.7, 0.4],
+  kamera: [1.25, 6.8, 7.8, 0.4, 11.8],
+  kapak: [1, 1.25],
+  kur(m) {
+    const g = new Group();
+    const z0 = ZEM4(m);
+    const hy = z0 + 10.4;
+    const top = hy - 1.3;
+    const pad = dolgu5(5.2, 1.2, 8.2, 0, top - 0.6, 3.3);
+    const kol4 = boru5(0.3, M.govde);
+    const cuff = [sil(0.8, 1, M.minder, 0, 0, 0, "y")];
+    const pl = IKI.map(([, s]) => {
+      const p = new Group();
+      p.add(sil(0.2, 1.6, M.celik, 0.6 * s, 0, 0), plaka(1.9, 0.5, M.mavi, 0.3 * s), plaka(1.45, 0.38, M.lastik, 0.75 * s));
+      return p;
+    });
+    const gr = IKI.map(() => boru5(0.17, M.celik));
+    g.add(pad, kol4, ...cuff, ...pl, ...gr);
+    g.add(kutu(1, top - 1.2 - z0, 1, M.govde, 0, (top - 1.2 + z0) / 2, 1.4), kutu(1, top - 1.2 - z0, 1, M.govde, 0, (top - 1.2 + z0) / 2, 6), kutu(5.4, 0.4, 0.8, M.govde, 0, z0 + 0.2, 1.4), kutu(5.4, 0.4, 0.8, M.govde, 0, z0 + 0.2, 6), kutu(0.5, 0.4, 9, M.govde, 0, z0 + 0.2, 3.7));
+    return { g, hy, top, kol: kol4, cuff, pl, gr, z0 };
+  },
+  poz(m, d, t, e) {
+    const dd = yum(d);
+    const [l1, l2] = uz3(m);
+    const L = (l1 + l2) * 0.985;
+    kalca5(m, 90, V(0, e.hy, 0));
+    sirtEgri(m, kar(-2, -6, dd));
+    kurek(m, 0, 4);
+    const g = kar(-4, 92, dd) * D;
+    let A6 = null;
+    for (const [q, s] of IKI) {
+      A6 = V(1 * s, e.hy - Math.cos(g) * L, -Math.sin(g) * L);
+      m.bacak(q, A6, V(0, 0.2, 1).add(V(0, Math.sin(g), Math.cos(g) * 0.2)), 0);
+      m.dunyaKoy("foot" + q, new Quaternion().setFromAxisAngle(AX3, (90 - 20) * D - g * 0.6));
+    }
+    IKI.forEach(([q, s], i) => {
+      const gp = V(2.8 * s, e.hy - 2.6, 8.5);
+      yanTut2(m, gp, s);
+      bagla5(e.gr[i], gp.clone().add(V(0, -1.4, 0)), gp.clone().add(V(0, 1.4, 0)));
+    });
+    m.yumruk(1);
+    bakis(m, 28);
+    const an = m.dp("foot.L");
+    const cu = V(0, an.y, an.z);
+    const lg = cu.clone().sub(V(0, e.hy, 0)).normalize();
+    e.cuff[0].position.copy(cu).addScaledVector(lg, -0.7);
+    e.cuff[0].quaternion.setFromUnitVectors(V(0, 1, 0), lg.clone().negate());
+    e.cuff[0].scale.set(1.9, 1, 1);
+    const Pv = V(0, e.top - 2.2, 1.2);
+    bagla5(e.kol, Pv, cu.clone().addScaledVector(lg, 1.2));
+    e.pl.forEach((p) => p.position.copy(cu).addScaledVector(lg, 1));
+    m.don("kuyruk0", 10, 0, 0);
+  }
+};
+var A5 = { hip_thrust_m, smith_hip, calf_tek, smith_calf, calf_otur, calf_press, hollow, russian, ab_wheel, decline_situp, hanging_knee, pull_through, cable_rdl, cable_squat, cable_abduct, cable_adduct, wood, wood_alt, pallof, cable_yan, yan_egilme, smith_split, belt_squat, pendulum, back_ext_m, ab_m, rotary_m, leg_curl_ayak, ghd, reverse_hyper };
+var hareket_a7_default = A5;
 
 // src/hareket.js
 var HAREKET = {
@@ -23844,19 +28886,19 @@ var HAREKET = {
       bar.add(kutu(0.34, 0.5, 0.2, M.celik, 0, 0.28, 0));
       const kablo = sil(0.05, 1, M.kablo, 0, 0, 0, "y");
       const ust = 12.6;
-      const kule2 = 7.6;
+      const kule5 = 7.6;
       g.add(bar, kablo);
       g.add(kutu(2.3, 0.5, 2.3, M.minder, 0, oy - 1.22, -0.25), kutu(0.5, oy - 1.4 - z0, 0.5, M.govde, 0, (oy - 1.4 + z0) / 2, -0.25));
-      g.add(kutu(0.5, 0.4, kule2 + 1.2, M.govde, 0, z0 + 0.2, kule2 / 2 - 0.4), kutu(3.4, 0.4, 0.6, M.govde, 0, z0 + 0.2, kule2), kutu(3, 0.4, 0.6, M.govde, 0, z0 + 0.2, -0.6));
-      for (const s of [1, -1]) g.add(kutu(0.4, ust - z0, 0.5, M.govde, s * 1.45, (ust + z0) / 2, kule2), sil(0.07, ust - z0 - 1, M.celik, s * 0.6, (ust + z0) / 2, kule2, "y"));
-      g.add(kutu(3.3, 0.5, 0.6, M.govde, 0, ust, kule2), kutu(0.5, 0.5, kule2 - 1.4, M.govde, 0, ust, kule2 / 2 + 0.5));
-      g.add(sil(0.5, 0.24, M.koyu, 0, ust - 0.45, 1.55), sil(0.5, 0.24, M.koyu, 0, ust - 0.45, kule2));
+      g.add(kutu(0.5, 0.4, kule5 + 1.2, M.govde, 0, z0 + 0.2, kule5 / 2 - 0.4), kutu(3.4, 0.4, 0.6, M.govde, 0, z0 + 0.2, kule5), kutu(3, 0.4, 0.6, M.govde, 0, z0 + 0.2, -0.6));
+      for (const s of [1, -1]) g.add(kutu(0.4, ust - z0, 0.5, M.govde, s * 1.45, (ust + z0) / 2, kule5), sil(0.07, ust - z0 - 1, M.celik, s * 0.6, (ust + z0) / 2, kule5, "y"));
+      g.add(kutu(3.3, 0.5, 0.6, M.govde, 0, ust, kule5), kutu(0.5, 0.5, kule5 - 1.4, M.govde, 0, ust, kule5 / 2 + 0.5));
+      g.add(sil(0.5, 0.24, M.koyu, 0, ust - 0.45, 1.55), sil(0.5, 0.24, M.koyu, 0, ust - 0.45, kule5));
       g.add(sil(0.42, 2.9, M.minder, 0, oy + 1.15, 3.15), kutu(0.34, oy + 1.2 - z0, 0.34, M.govde, 0, (oy + 1.2 + z0) / 2, 3.95), kutu(0.3, 0.3, 0.9, M.govde, 0, oy + 1.15, 3.6));
       const agirlik = new Group();
-      for (let i = 0; i < 14; i++) (i < 6 ? agirlik : g).add(kutu(2.1, 0.36, 1.1, i % 2 ? M.koyu : M.lastik, 0, z0 + 0.9 + (13 - i) * 0.4, kule2));
-      const kablo2 = sil(0.05, 1, M.kablo, 0, 0, kule2, "y");
+      for (let i = 0; i < 14; i++) (i < 6 ? agirlik : g).add(kutu(2.1, 0.36, 1.1, i % 2 ? M.koyu : M.lastik, 0, z0 + 0.9 + (13 - i) * 0.4, kule5));
+      const kablo2 = sil(0.05, 1, M.kablo, 0, 0, kule5, "y");
       g.add(agirlik, kablo2);
-      return { g, bar, kablo, kablo2, agirlik, ust: ust - 0.45, oy, kule: kule2, z0 };
+      return { g, bar, kablo, kablo2, agirlik, ust: ust - 0.45, oy, kule: kule5, z0 };
     },
     poz(m, d, t, e) {
       const on = kar(-5, -16, yum(d));
@@ -23879,10 +28921,10 @@ var HAREKET = {
       m.yumruk(1);
       bakis(m, kar(-10, -13, d));
       e.bar.position.copy(b);
-      const uz2 = e.ust - b.y - 0.5;
-      e.kablo.scale.y = uz2;
-      e.kablo.position.set(0, b.y + 0.5 + uz2 / 2, kar(b.z, 1.55, 0.5));
-      e.kablo.rotation.x = Math.atan2(1.55 - b.z, uz2);
+      const uz4 = e.ust - b.y - 0.5;
+      e.kablo.scale.y = uz4;
+      e.kablo.position.set(0, b.y + 0.5 + uz4 / 2, kar(b.z, 1.55, 0.5));
+      e.kablo.rotation.x = Math.atan2(1.55 - b.z, uz4);
       const kalk = (yU - b.y) * 0.75;
       e.agirlik.position.y = kalk;
       const u2 = e.ust - (e.z0 + 0.9 + 13 * 0.4 + 0.2 + kalk);
@@ -24102,21 +29144,21 @@ Object.assign(HAREKET, {
       const z0 = m.j.zemin;
       const aci = kar(m.kiz ? 19.5 : 18.5, 7, d) * D;
       const boyBacak = m.h("upperleg01.L").distanceTo(m.h("lowerleg01.L")) + m.h("lowerleg01.L").distanceTo(m.h("foot.L"));
-      const A2 = V(0, z0 + 1.25, -8.2);
-      const kal = A2.clone().add(V(0, Math.sin(aci), Math.cos(aci)).multiplyScalar(boyBacak * 0.998));
+      const A6 = V(0, z0 + 1.25, -8.2);
+      const kal = A6.clone().add(V(0, Math.sin(aci), Math.cos(aci)).multiplyScalar(boyBacak * 0.998));
       const on = 90 - aci / D;
       m.don("root", on);
       const k = V(0, m.h("upperleg01.L").y, m.h("upperleg01.L").z);
       const rr = m.h("root").clone().sub(k).applyAxisAngle(V(1, 0, 0), on * D);
       m.k.root.position.copy(kal.add(rr));
       for (const [q, s] of IKI) {
-        m.bacak(q, V(0.75 * s, A2.y, A2.z), V(0.1 * s, -1, 0.1), 0);
+        m.bacak(q, V(0.75 * s, A6.y, A6.z), V(0.1 * s, -1, 0.1), 0);
         m.dunyaKoy("foot" + q, new Quaternion().setFromAxisAngle(V(1, 0, 0), 62 * D));
         m.don("toe1-1" + q, -48);
       }
       kurek(m, kar(0, -4, d), kar(10, -8, d));
       const gx = m.kiz ? 2.5 : 3.25;
-      const el = V(0, z0 + 0.02, A2.z + Math.cos(0.33) * (boyBacak + 4.55) - 0.35);
+      const el = V(0, z0 + 0.02, A6.z + Math.cos(0.33) * (boyBacak + 4.55) - 0.35);
       for (const [q, s] of IKI) m.tut(q, V(gx * s, el.y + 0.1, el.z), V(s, 0, 0.12), V(-0.12 * s, 0, 1), V(0.75 * s, 0.35, -1));
       m.yumruk(0.08);
       bakis(m, -40);
@@ -24131,16 +29173,16 @@ Object.assign(HAREKET, {
     kur(m) {
       const g = new Group();
       const z0 = m.j.zemin;
-      const otur = z0 + 2.4;
-      const kol2 = new Group();
-      for (const s of [1, -1]) kol2.add(sil(0.14, 1.5, M.lastik, 0.5 * s, 0, 0, "y"), kutu(0.12, 0.12, 1.1, M.celik, 0.28 * s, 0, 0.6));
-      kol2.add(kutu(1.1, 0.16, 0.16, M.celik, 0, 0, 1.1));
+      const otur2 = z0 + 2.4;
+      const kol4 = new Group();
+      for (const s of [1, -1]) kol4.add(sil(0.14, 1.5, M.lastik, 0.5 * s, 0, 0, "y"), kutu(0.12, 0.12, 1.1, M.celik, 0.28 * s, 0, 0.6));
+      kol4.add(kutu(1.1, 0.16, 0.16, M.celik, 0, 0, 1.1));
       const kablo = sil(0.05, 1, M.kablo, 0, 0, 0, "z");
       const kz = 9.6;
-      const ky = otur + 2.6;
-      g.add(kol2, kablo);
-      g.add(kutu(2.2, 0.5, 6.2, M.minder, 0, otur - 0.25, 0.4), kutu(0.5, 0.35, 12, M.govde, 0, z0 + 0.6, 4));
-      for (const z of [-1.6, 2.6]) g.add(kutu(0.45, otur - z0 - 0.5, 0.45, M.govde, 0, (otur - 0.5 + z0) / 2, z));
+      const ky = otur2 + 2.6;
+      g.add(kol4, kablo);
+      g.add(kutu(2.2, 0.5, 6.2, M.minder, 0, otur2 - 0.25, 0.4), kutu(0.5, 0.35, 12, M.govde, 0, z0 + 0.6, 4));
+      for (const z of [-1.6, 2.6]) g.add(kutu(0.45, otur2 - z0 - 0.5, 0.45, M.govde, 0, (otur2 - 0.5 + z0) / 2, z));
       for (const s of [1, -1]) {
         const p = kutu(1.6, 2.6, 0.25, M.lastik, 1.55 * s, z0 + 2.5, 7.62);
         p.rotation.x = 0.35;
@@ -24150,7 +29192,7 @@ Object.assign(HAREKET, {
       const agirlik = new Group();
       for (let i = 0; i < 12; i++) (i < 5 ? agirlik : g).add(kutu(2, 0.36, 1, i % 2 ? M.koyu : M.lastik, 0, z0 + 0.8 + (11 - i) * 0.4, kz + 1.4));
       g.add(agirlik);
-      return { g, kol: kol2, kablo, agirlik, otur, kz, ky, z0 };
+      return { g, kol: kol4, kablo, agirlik, otur: otur2, kz, ky, z0 };
     },
     poz(m, d, t, e) {
       const on = kar(14, -4, yum(Math.min(1, d * 1.3)));
@@ -24164,9 +29206,9 @@ Object.assign(HAREKET, {
       kurek(m, kar(0, -4, d), kar(12, -14, d));
       const S = omuz(m, ".L");
       const L = boy(m);
-      const uz2 = V(0, kar(e.ky + 0.4, e.otur + 2.6, 0.5), S.z + Math.sqrt((L * 0.985) ** 2 - (S.x - 0.5) ** 2 - (S.y - e.ky) ** 2) + 0.4);
+      const uz4 = V(0, kar(e.ky + 0.4, e.otur + 2.6, 0.5), S.z + Math.sqrt((L * 0.985) ** 2 - (S.x - 0.5) ** 2 - (S.y - e.ky) ** 2) + 0.4);
       const kar_ = m.tasi("spine04", 0, 2.75, m.kiz ? 1.55 : 1.75);
-      const p = V(0, kar(uz2.y, kar_.y + 0.35, d), kar(uz2.z, kar_.z + 0.55, d));
+      const p = V(0, kar(uz4.y, kar_.y + 0.35, d), kar(uz4.z, kar_.z + 0.55, d));
       for (const [q, s] of IKI) m.tut(q, p.clone().add(V(0.5 * s, 0, 0)), V(0, -1, 0.08), V(0, 0.02, 1), V(0.28 * s, -1, -0.5));
       m.yumruk(1);
       bakis(m, kar(-8, 2, d));
@@ -24177,7 +29219,7 @@ Object.assign(HAREKET, {
       e.kablo.scale.y = u.length();
       e.kablo.position.copy(a).addScaledVector(u, 0.5);
       e.kablo.quaternion.setFromUnitVectors(V(0, 1, 0), u.normalize());
-      e.agirlik.position.y = Math.max(0, uz2.z - p.z) * 0.55;
+      e.agirlik.position.y = Math.max(0, uz4.z - p.z) * 0.55;
       kuyruk(m, t, 30);
       sac(m, 0, t);
     }
@@ -24189,17 +29231,17 @@ Object.assign(HAREKET, {
       const g = new Group();
       const z0 = m.j.zemin;
       const ust = z0 + 19.2;
-      const kule2 = 4.6;
+      const kule5 = 4.6;
       const bar = new Group();
       bar.add(sil(0.13, 2.9, M.celik, 0, 0, 0), kutu(0.2, 0.6, 0.2, M.celik, 0, 0.3, 0));
       const kablo = sil(0.05, 1, M.kablo, 0, 0, 0, "y");
       g.add(bar, kablo);
-      for (const s of [1, -1]) g.add(kutu(0.4, ust - z0, 0.5, M.govde, s * 1.6, (ust + z0) / 2, kule2), sil(0.07, ust - z0 - 1, M.celik, s * 0.6, (ust + z0) / 2, kule2, "y"));
-      g.add(kutu(3.6, 0.5, 0.6, M.govde, 0, ust, kule2), kutu(4.4, 0.4, 2.2, M.govde, 0, z0 + 0.2, kule2), kutu(0.4, 0.4, 2, M.govde, 0, ust - 0.3, kule2 - 1), sil(0.5, 0.24, M.koyu, 0, ust - 0.75, kule2 - 1.8));
+      for (const s of [1, -1]) g.add(kutu(0.4, ust - z0, 0.5, M.govde, s * 1.6, (ust + z0) / 2, kule5), sil(0.07, ust - z0 - 1, M.celik, s * 0.6, (ust + z0) / 2, kule5, "y"));
+      g.add(kutu(3.6, 0.5, 0.6, M.govde, 0, ust, kule5), kutu(4.4, 0.4, 2.2, M.govde, 0, z0 + 0.2, kule5), kutu(0.4, 0.4, 2, M.govde, 0, ust - 0.3, kule5 - 1), sil(0.5, 0.24, M.koyu, 0, ust - 0.75, kule5 - 1.8));
       const agirlik = new Group();
-      for (let i = 0; i < 14; i++) (i < 4 ? agirlik : g).add(kutu(2.1, 0.36, 1, i % 2 ? M.koyu : M.lastik, 0, z0 + 0.9 + (13 - i) * 0.4, kule2));
+      for (let i = 0; i < 14; i++) (i < 4 ? agirlik : g).add(kutu(2.1, 0.36, 1, i % 2 ? M.koyu : M.lastik, 0, z0 + 0.9 + (13 - i) * 0.4, kule5));
       g.add(agirlik);
-      return { g, bar, kablo, agirlik, ust: ust - 0.75, kz: kule2 - 1.8 };
+      return { g, bar, kablo, agirlik, ust: ust - 0.75, kz: kule5 - 1.8 };
     },
     poz(m, d, t, e) {
       govde(m, 11, 0.2, -0.7);
@@ -24235,7 +29277,7 @@ Object.assign(HAREKET, {
     }
   }
 });
-Object.assign(HAREKET, hareket_a1_default, hareket_a2_default, hareket_a3_default);
+Object.assign(HAREKET, hareket_a1_default, hareket_a2_default, hareket_a3_default, hareket_a4_default, hareket_a5_default, hareket_a6_default, hareket_a7_default);
 for (const id of ["oh_db", "back_ext", "leg_press"]) {
   const { poz, kapak } = HAREKET[id];
   Object.assign(HAREKET[id], { poz: (m, d, t, e) => poz(m, 1 - d, t, e), kapak: kapak && [1 - kapak[0], kapak[1]] });
@@ -24278,7 +29320,7 @@ function sahne(cv, { golge = true, oran = 2 } = {}) {
   ana.shadow.radius = 5;
   Object.assign(ana.shadow.camera, { left: -14, right: 14, top: 14, bottom: -14, near: 4, far: 60 });
   s.add(ana);
-  const arka = new DirectionalLight(12571903, 1.9);
+  const arka = new DirectionalLight(16738910, 1.9);
   arka.position.set(-12, 12, -14);
   s.add(arka);
   const yer = new Mesh(new CircleGeometry(40, 48), new ShadowMaterial({ opacity: 0.24 }));
@@ -24344,7 +29386,7 @@ function sahne(cv, { golge = true, oran = 2 } = {}) {
       m.kok.add(ekip.g);
     }
     etkin = hareket ? HAREKET[hareket] : null;
-    m.kasYak(st.pay || {});
+    m.kasYak(st.pay || {}, st.ayir);
     st.t = hareket ? sure(HAREKET[hareket].tempo) - 0.3 : 0;
     boyut();
     bak();
@@ -24362,13 +29404,13 @@ function sahne(cv, { golge = true, oran = 2 } = {}) {
     if (!veri) return;
     const isin = ray.ray.clone().applyMatrix4(m.mesh.matrixWorld.clone().invert());
     const n = m.mesh.geometry.attributes.position.count;
-    const v = new Vector3();
+    const v2 = new Vector3();
     const yakin = [];
     let on = Infinity;
     for (let i = 0; i < n; i += 2) {
-      m.mesh.getVertexPosition(i, v);
-      if (isin.distanceSqToPoint(v) > 0.09) continue;
-      const u = v.sub(isin.origin).dot(isin.direction);
+      m.mesh.getVertexPosition(i, v2);
+      if (isin.distanceSqToPoint(v2) > 0.09) continue;
+      const u = v2.sub(isin.origin).dot(isin.direction);
       on = Math.min(on, u);
       yakin.push([i, u]);
     }
@@ -24384,7 +29426,7 @@ function sahne(cv, { golge = true, oran = 2 } = {}) {
   });
   function yak(p) {
     st.pay = p;
-    if (m && !cv.dataset.yukleniyor) m.kasYak(p);
+    if (m && !cv.dataset.yukleniyor) m.kasYak(p, st.ayir);
   }
   let kir = 2;
   function bos(t) {
@@ -24405,6 +29447,30 @@ function sahne(cv, { golge = true, oran = 2 } = {}) {
     m.don("neck02", 1 - 0.5 * n, 4 * Math.sin(t * 0.5));
     m.don("head", 1 + 1.2 * Math.sin(t * 0.8), 7 * Math.sin(t * 0.5), 2.5 * Math.sin(t * 0.37));
   }
+  const v = new Vector3();
+  const b = new Vector3();
+  function etiketle() {
+    if (!m.capa || !st.kas || cv.dataset.yukleniyor) return st.etk([]);
+    const ana2 = Object.keys(st.pay || {}).filter((k) => st.pay[k] >= 0.5 && m.capa[k]?.length).sort((x, y) => st.pay[y] - st.pay[x]).slice(0, st.etkSay || 3);
+    const w = cv.clientWidth;
+    const hh = cv.clientHeight;
+    const g = m.mesh.geometry.attributes.skinIndex;
+    st.etk(
+      ana2.map((id) => {
+        let en = null;
+        for (const n of m.capa[id]) {
+          m.mesh.getVertexPosition(n, v);
+          v.applyMatrix4(m.mesh.matrixWorld);
+          const u = v.distanceTo(cam.position);
+          if (!en || u < en.u) en = { u, p: v.clone(), n };
+        }
+        m.mesh.skeleton.bones[g.getX(en.n)].getWorldPosition(b);
+        const gor = en.u < b.distanceTo(cam.position) + 0.15;
+        en.p.project(cam);
+        return { id, ana: st.pay[id] >= 1, x: (en.p.x + 1) / 2 * w, y: (1 - en.p.y) / 2 * hh, gor };
+      })
+    );
+  }
   let son = performance.now();
   let top = 0;
   function kare() {
@@ -24421,7 +29487,7 @@ function sahne(cv, { golge = true, oran = 2 } = {}) {
         d = st.elle ?? tekrar(h.tempo, st.t);
         h.poz(m, d, top, ekip);
       } else bos(top);
-      const g = h ? st.kas ? 0.62 + 0.38 * d : 0 : st.bosKas ? 0.9 : 0;
+      const g = h ? st.kas ? 0.55 + 0.45 * d : 0 : st.bosKas ? 0.9 : 0;
       m.guc.value += (g - m.guc.value) * Math.min(1, dt * 8);
       kir -= dt;
       if (st.gozAcik) kir = 1;
@@ -24431,12 +29497,21 @@ function sahne(cv, { golge = true, oran = 2 } = {}) {
       m.don("kas.R", 0, 0, (m.kiz ? -2 : 3) + (h ? 2 * d : 0));
       orb.update();
       r.render(s, cam);
+      if (st.etk) etiketle();
       st.olay?.(d, h ? (st.t % sure(h.tempo) + sure(h.tempo)) % sure(h.tempo) : 0);
     }
     requestAnimationFrame(kare);
   }
   kare();
-  return { st, goster, bak, boyut, r, orb, yak };
+  function foto() {
+    r.render(s, cam);
+    const c = document.createElement("canvas");
+    c.width = cv.width;
+    c.height = cv.height;
+    c.getContext("2d", { willReadFrequently: true }).drawImage(cv, 0, 0);
+    return c;
+  }
+  return { st, goster, bak, boyut, r, orb, yak, foto };
 }
 
 // src/deneme.js

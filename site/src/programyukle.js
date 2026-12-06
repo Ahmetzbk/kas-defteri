@@ -1,7 +1,8 @@
 /* Load the program the person already has: paste it, pick a file, or build it by hand; fix the draft; get a program to log on.
    Screens: yukleEkran (#yukle) and duzenEkran (#taslak). The draft lives in D.taslak until it is made into D.prog. */
 import { HAREKETLER as H, GRUP } from "./veri.js";
-import { hacim, doz, yeterli, dakika, SURELER } from "./program.js";
+import { hacim, doz, yeterli, dakika, SURELER, gunAd } from "./program.js";
+import { t as T } from "./dil.js";
 import {
   $,
   $$,
@@ -41,10 +42,13 @@ const YAYILIM = {
   6: [0, 1, 2, 3, 4, 5],
   7: [0, 1, 2, 3, 4, 5, 6],
 };
-const ORNEK =
-  "Pazartesi\nBench press 4x8-10\nLat pulldown 3x12\n\nÇarşamba\nSquat 4x6-8\nLeg curl 3x12";
+/* the example is read by the parser as it is: other languages show it with the English words it knows */
+const ORNEK = () =>
+  T(
+    "Pazartesi\nBench press 4x8-10\nLat pulldown 3x12\n\nÇarşamba\nSquat 4x6-8\nLeg curl 3x12",
+  );
 const tanimli = (h) => !!(h.id && H[h.id]);
-const hAd = (h) => (tanimli(h) ? H[h.id].ad : h.ad || "Hareket");
+const hAd = (h) => T(tanimli(h) ? H[h.id].ad : h.ad || "Hareket");
 
 /* ---------------------------------------------------------------- the draft */
 export function bosProgram(n = 3) {
@@ -88,9 +92,11 @@ function taslakYap(sonuc) {
   D.taslak = {
     ad: sonuc.ad || "Programım",
     takvim: sonuc.takvim === "dongu" ? "dongu" : "hafta",
+    not: String(sonuc.not || "").slice(0, 4000),
     gunler: sonuc.gunler.map((g) => ({
       gun: g.gun,
       off: sinir(Math.round(+g.off) || 0, 0, 3),
+      offNot: g.offNot || "",
       ad: g.ad,
       not: g.not || "",
       har: g.har.map((h) => ({ ...h })),
@@ -101,7 +107,7 @@ function taslakYap(sonuc) {
 }
 function metindenTaslak(metin) {
   const r = coz(metin, bul);
-  if (!r.gunler.length) return r.uyari[0] || "Hiç hareket bulamadım.";
+  if (!r.gunler.length) return T(r.uyari[0] || "Hiç hareket bulamadım.");
   taslakYap(r);
   git("taslak");
   return "";
@@ -137,15 +143,15 @@ export function yukleEkran() {
   ozelYukle();
   const t = D.taslak;
   ek.innerHTML = `<section class="ekran">
-    <div class="blok"><h1>Kendi programını ekle</h1><p class="sol">Elindeki programı yükle, hangi kasları çalıştırdığını gör, sonra antrenmanlarını üstüne kaydet.</p></div>
+    <div class="blok"><h1>${T("Kendi programını ekle")}</h1><p class="sol">${T("Elindeki programı yükle, hangi kasları çalıştırdığını gör, sonra antrenmanlarını üstüne kaydet.")}</p></div>
     <div class="secenek">
-      ${t ? `<button data-yol="taslak"><span><b>Yarım kalan taslağa devam et</b><small>${kac(ozetSatir(t.gunler, tanimli))}</small></span>${OK}</button>` : ""}
-      <button data-yol="yapistir"><span><b>Yazıyı yapıştır</b><small>WhatsApp, not defteri, e-posta</small></span>${OK}</button>
-      <button data-yol="dosya"><span><b>Dosya seç</b><small>PDF, Excel, CSV ya da yazı dosyası</small></span>${OK}</button>
-      <button data-yol="elle"><span><b>Elle oluştur</b><small>Boş günlerle başla, hareketleri sen ekle</small></span>${OK}</button>
+      ${t ? `<button data-yol="taslak"><span><b>${T("Yarım kalan taslağa devam et")}</b><small>${kac(ozetSatir(t.gunler, tanimli))}</small></span>${OK}</button>` : ""}
+      <button data-yol="yapistir"><span><b>${T("Yazıyı yapıştır")}</b><small>${T("WhatsApp, not defteri, e-posta")}</small></span>${OK}</button>
+      <button data-yol="dosya"><span><b>${T("Dosya seç")}</b><small>${T("PDF, Excel, CSV ya da yazı dosyası")}</small></span>${OK}</button>
+      <button data-yol="elle"><span><b>${T("Elle oluştur")}</b><small>${T("Boş günlerle başla, hareketleri sen ekle")}</small></span>${OK}</button>
     </div>
     <input type="file" class="ty-gizli" id="ty-dosya" accept=".pdf,.xlsx,.xlsm,.csv,.tsv,.txt,.md,.docx,application/pdf,text/*" tabindex="-1" aria-hidden="true">
-    <p class="kck sol">Dosya bu cihazdan çıkmaz.</p>
+    <p class="kck sol">${T("Dosya bu cihazdan çıkmaz.")}</p>
     <p class="not" id="ty-hata" role="status" hidden></p></section>`;
   const hata = (x) => {
     const p = $("#ty-hata");
@@ -168,24 +174,24 @@ export function yukleEkran() {
   girdi.onchange = async () => {
     const f = girdi.files?.[0];
     if (!f) return;
-    hata("Dosya okunuyor…");
+    hata(T("Dosya okunuyor…"));
     try {
       const metin = await oku(f);
       hata(metindenTaslak(metin));
     } catch (e) {
-      hata(e?.message || "Dosya okunamadı. Yazıyı yapıştırmayı dene.");
+      hata(e?.message || T("Dosya okunamadı. Yazıyı yapıştırmayı dene."));
     }
   };
 }
 function yapistirTabaka() {
   const pano = !!navigator.clipboard?.readText;
   tabaka(
-    "Yazıyı yapıştır",
-    `<p class="kck sol">Programını buraya yapıştır. Her satıra bir hareket yaz. Günlerin başlığı olsun.</p>
-    <div class="ty-ornek"><b class="kck">Örnek</b><pre>${kac(ORNEK)}</pre></div>
-    <textarea id="ty-yazi" rows="9" aria-label="Program yazısı" placeholder="Programını buraya yapıştır" maxlength="60000"></textarea>
+    T("Yazıyı yapıştır"),
+    `<p class="kck sol">${T("Programını buraya yapıştır. Her satıra bir hareket yaz. Günlerin başlığı olsun.")}</p>
+    <div class="ty-ornek"><b class="kck">${T("Örnek")}</b><pre>${kac(ORNEK())}</pre></div>
+    <textarea id="ty-yazi" rows="9" aria-label="${T("Program yazısı")}" placeholder="${T("Programını buraya yapıştır")}" maxlength="60000"></textarea>
     <p class="not" id="ty-uyari" role="status" hidden></p>
-    <div class="kumanda">${pano ? '<button class="dug ikn" id="ty-pano">Panodan yapıştır</button>' : ""}<button class="dug" id="ty-devam">Devam</button></div>`,
+    <div class="kumanda">${pano ? '<button class="dug ikn" id="ty-pano">' + T("Panodan yapıştır") + '</button>' : ""}<button class="dug" id="ty-devam">${T("Devam")}</button></div>`,
     (d, kapat) => {
       const y = $("#ty-yazi", d);
       const u = $("#ty-uyari", d);
@@ -196,14 +202,15 @@ function yapistirTabaka() {
             u.hidden = true;
           } catch {
             u.hidden = false;
-            u.textContent =
-              "Panoya erişemedim. Yazı alanına dokunup uzun basarak yapıştır.";
+            u.textContent = T(
+              "Panoya erişemedim. Yazı alanına dokunup uzun basarak yapıştır.",
+            );
           }
         };
       $("#ty-devam", d).onclick = () => {
         if (!y.value.trim()) {
           u.hidden = false;
-          u.textContent = "Önce programını yapıştır.";
+          u.textContent = T("Önce programını yapıştır.");
           return;
         }
         const s = metindenTaslak(y.value);
@@ -218,8 +225,8 @@ function yapistirTabaka() {
 }
 function gunSayisiTabaka() {
   tabaka(
-    "Haftada kaç gün?",
-    `<p class="kck sol">Boş günler açarım, hareketleri sonra eklersin.</p><div class="ty-chips">${[1, 2, 3, 4, 5, 6, 7].map((n) => `<button class="cip" data-n="${n}">${n} gün</button>`).join("")}</div>`,
+    T("Haftada kaç gün?"),
+    `<p class="kck sol">${T("Boş günler açarım, hareketleri sonra eklersin.")}</p><div class="ty-chips">${[1, 2, 3, 4, 5, 6, 7].map((n) => `<button class="cip" data-n="${n}">${T("{n} gün", { n })}</button>`).join("")}</div>`,
     (d, kapat) => {
       $$("[data-n]", d).forEach((b) => {
         b.onclick = () => {
@@ -242,22 +249,23 @@ export function duzenEkran() {
   ek.innerHTML = `<section class="ekran">
     <div class="prg">
       <div class="ekran">
-        <div class="blok"><h1>Kontrol et</h1><p class="sol" id="ty-satir"></p>
-          <label class="ty-alan"><span class="kck sol">Programın adı</span><input id="ty-ad" maxlength="50" autocomplete="off" value="${kac(t.ad || "")}"></label>
-          ${(t.uyari || []).map((u) => `<p class="not">${kac(u)}</p>`).join("")}
+        <div class="blok"><h1>${T("Kontrol et")}</h1><p class="sol" id="ty-satir"></p>
+          <label class="ty-alan"><span class="kck sol">${T("Programın adı")}</span><input id="ty-ad" maxlength="50" autocomplete="off" value="${kac(gunAd(t.ad || ""))}"></label>
+          ${(t.uyari || []).map((u) => `<p class="not">${kac(T(u))}</p>`).join("")}
+          ${t.not ? `<details class="aciklir"><summary>${T("Programın notları da alındı")}</summary><p class="kck sol notlar">${kac(t.not)}</p></details>` : ""}
         </div>
         <div class="blok" id="ty-takvim"></div>
         <div id="ty-tanin"></div>
         <div class="ty-gunler" id="ty-gunler"></div>
-        <button class="dug ikn tam" id="ty-gunekle">Gün ekle</button>
+        <button class="dug ikn tam" id="ty-gunekle">${T("Gün ekle")}</button>
       </div>
       <div class="ekran prg-sag">
-        <div class="blok"><h2>Haftada çalışan kaslar</h2>${sahneHtml("durus", `<div class="aci">${aciHtml}</div>`)}</div>
+        <div class="blok"><h2>${T("Haftada çalışan kaslar")}</h2>${sahneHtml("durus", `<div class="aci">${aciHtml}</div>`)}</div>
         <div class="blok" id="ty-ozet"></div>
         <div class="blok">
           <p class="not" id="ty-engel" role="status" hidden></p>
-          <div class="kumanda"><button class="dug" id="ty-kaydet">Programım yap</button><button class="dug ikn" id="ty-vazgec">Taslağı sil</button></div>
-          <p class="kck sol">Kilo yazarsan antrenmanda ilk öneri o olur. Boş bırakabilirsin.</p>
+          <div class="kumanda"><button class="dug" id="ty-kaydet">${T("Programım yap")}</button><button class="dug ikn" id="ty-vazgec">${T("Taslağı sil")}</button></div>
+          <p class="kck sol">${T("Kilo yazarsan antrenmanda ilk öneri o olur. Boş bırakabilirsin.")}</p>
         </div>
       </div>
     </div></section>`;
@@ -273,13 +281,13 @@ export function duzenEkran() {
     if (t.gunler.length >= 7)
       return engel(
         t.takvim === "dongu"
-          ? "Döngüde en çok 7 antrenman günü olur."
-          : "Haftada en çok 7 gün olur.",
+          ? T("Döngüde en çok 7 antrenman günü olur.")
+          : T("Haftada en çok 7 gün olur."),
       );
     t.gunler.push({
       gun: null,
       off: 0,
-      ad: `Gün ${t.gunler.length + 1}`,
+      ad: `Gün ${t.gunler.length + 1}`, // stored in Turkish, shown by gunAd
       har: [],
       not: "",
     });
@@ -290,8 +298,8 @@ export function duzenEkran() {
   $("#ty-kaydet").onclick = () => kaydet(false);
   $("#ty-vazgec").onclick = () =>
     tabaka(
-      "Taslak silinsin mi?",
-      '<p>Yüklediğin program silinir. Şimdiki programın ve kayıtların durur.</p><div class="kumanda"><button class="dug" data-evet>Sil</button><button class="dug ikn" data-vazgec>Vazgeç</button></div>',
+      T("Taslak silinsin mi?"),
+      `<p>${T("Yüklediğin program silinir. Şimdiki programın ve kayıtların durur.")}</p><div class="kumanda"><button class="dug" data-evet>${T("Sil")}</button><button class="dug ikn" data-vazgec>${T("Vazgeç")}</button></div>`,
       (d, kapat) => {
         $("[data-vazgec]", d).onclick = kapat;
         $("[data-evet]", d).onclick = () => {
@@ -315,9 +323,9 @@ function takvimCiz() {
   const dongu = t.takvim === "dongu";
   const n = t.gunler.length;
   const off = donguOff(t);
-  kutu.innerHTML = `<h2>Takvim</h2>
-    <div class="ikili" role="group" aria-label="Takvim"><button data-takvim="hafta" aria-pressed="${!dongu}">Haftanın günleri</button><button data-takvim="dongu" aria-pressed="${dongu}">Döngü</button></div>
-    <p class="kck sol" id="ty-takvim-satir">${dongu ? "" : "Her gün haftanın bir gününe oturur."}</p>`;
+  kutu.innerHTML = `<h2>${T("Takvim")}</h2>
+    <div class="ikili" role="group" aria-label="${T("Takvim")}"><button data-takvim="hafta" aria-pressed="${!dongu}">${T("Haftanın günleri")}</button><button data-takvim="dongu" aria-pressed="${dongu}">${T("Döngü")}</button></div>
+    <p class="kck sol" id="ty-takvim-satir">${dongu ? "" : T("Her gün haftanın bir gününe oturur.")}</p>`;
   $$("[data-takvim]", kutu).forEach((b) => {
     b.onclick = () => {
       const yeni = b.dataset.takvim;
@@ -336,7 +344,9 @@ function takvimSatir(n, off) {
   if (sat) sat.textContent = ozetSatir(D.taslak.gunler, tanimli);
   const p = $("#ty-takvim-satir");
   if (!p || D.taslak?.takvim !== "dongu") return;
-  p.textContent = `${n} gün antrenman${off ? `, ${off} gün off` : ""} · ${n + off} günde bir döner`;
+  p.textContent = off
+    ? T("{n} gün antrenman, {off} gün off · {k} günde bir döner", { n, off, k: n + off })
+    : T("{n} gün antrenman · {k} günde bir döner", { n, k: n + off });
 }
 function engel(metin, dugme) {
   if (!engelKutu) return;
@@ -364,12 +374,12 @@ function harHtml(h, j) {
   return `<div class="ty-har${yok ? " not" : ""}" data-j="${j}">
     <div class="ty-har-ust">${m ? kucuk(h.id) : '<span class="kcr yok ty-bil" aria-hidden="true">?</span>'}
       <div class="ty-ad-kutu"><b>${kac(hAd(h))}</b>${h.ham ? `<small class="ty-ham">${kac(h.ham)}</small>` : ""}</div>
-      <button class="yuv" data-menu aria-label="${kac(hAd(h))}, seçenekler"><svg class="ik" viewBox="0 0 24 24"><path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3.5"/></svg></button></div>
-    ${yok ? `<p class="kck">Bu hareketi tanıyamadım.${adaylar.length ? " Bunu mu demek istedin?" : ""}</p><div class="ty-chips">${adaylar.map((a) => `<button class="cip" data-aday="${a.id}">${kac(H[a.id].ad)}</button>`).join("")}<button class="cip" data-degis>Listeden seç</button></div>` : ""}
+      <button class="yuv" data-menu aria-label="${T("{ad}, seçenekler", { ad: kac(hAd(h)) })}"><svg class="ik" viewBox="0 0 24 24"><path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3.5"/></svg></button></div>
+    ${yok ? `<p class="kck">${T("Bu hareketi tanıyamadım.")}${adaylar.length ? " " + T("Bunu mu demek istedin?") : ""}</p><div class="ty-chips">${adaylar.map((a) => `<button class="cip" data-aday="${a.id}">${kac(T(H[a.id].ad))}</button>`).join("")}<button class="cip" data-degis>${T("Listeden seç")}</button></div>` : ""}
     <div class="ty-ayar">
-      <div class="ty-sset" role="group" aria-label="Set sayısı"><button class="yuv" data-set="-1" aria-label="Set azalt">−</button><output class="say ty-sayi">${h.set} set</output><button class="yuv" data-set="1" aria-label="Set artır">+</button></div>
-      <div class="ty-tek"><input class="ty-sy say" inputmode="numeric" data-t="0" value="${h.t[0]}" aria-label="En az ${sure ? "saniye" : "tekrar"}"><span aria-hidden="true">–</span><input class="ty-sy say" inputmode="numeric" data-t="1" value="${h.t[1]}" aria-label="En çok ${sure ? "saniye" : "tekrar"}"><span class="ty-etk">${sure ? "sn" : "tekrar"}</span></div>
-      ${kgOk ? `<label class="ty-kgk"><input class="ty-sy ty-kg say" inputmode="decimal" data-kg value="${h.kg ? String(h.kg).replace(".", ",") : ""}" placeholder="kg" aria-label="Başlangıç kilosu, isteğe bağlı"><span class="ty-etk">kg</span></label>` : ""}
+      <div class="ty-sset" role="group" aria-label="${T("Set sayısı")}"><button class="yuv" data-set="-1" aria-label="${T("Set azalt")}">−</button><output class="say ty-sayi">${T("{n} set", { n: h.set })}</output><button class="yuv" data-set="1" aria-label="${T("Set artır")}">+</button></div>
+      <div class="ty-tek"><input class="ty-sy say" inputmode="numeric" data-t="0" value="${h.t[0]}" aria-label="${sure ? T("En az saniye") : T("En az tekrar")}"><span aria-hidden="true">–</span><input class="ty-sy say" inputmode="numeric" data-t="1" value="${h.t[1]}" aria-label="${sure ? T("En çok saniye") : T("En çok tekrar")}"><span class="ty-etk">${sure ? T("sn") : T("tekrar")}</span></div>
+      ${kgOk ? `<label class="ty-kgk"><input class="ty-sy ty-kg say" inputmode="decimal" data-kg value="${h.kg ? String(h.kg).replace(".", ",") : ""}" placeholder="kg" aria-label="${T("Başlangıç kilosu, isteğe bağlı")}"><span class="ty-etk">kg</span></label>` : ""}
     </div></div>`;
 }
 const varsayilanHar = (id, gun) => {
@@ -413,18 +423,19 @@ function gunlerCiz() {
       (
         g,
         i,
-      ) => `<section class="ty-gun" data-g="${i}" aria-label="${kac(g.ad)}">
+      ) => `<section class="ty-gun" data-g="${i}" aria-label="${kac(gunAd(g.ad))}">
       <div class="ty-gun-ust">
-        <label class="ty-alan"><span class="kck sol">Günün adı</span><input data-gunad maxlength="40" autocomplete="off" value="${kac(g.ad)}"></label>
+        <label class="ty-alan"><span class="kck sol">${T("Günün adı")}</span><input data-gunad maxlength="40" autocomplete="off" value="${kac(gunAd(g.ad))}"></label>
         ${
           t.takvim === "dongu"
-            ? `<div class="sec-kutu"><span class="kck sol">Ardından off günü</span><div class="ty-sset" role="group" aria-label="Ardından off günü"><button class="yuv" style="background:var(--yuz2)" data-off="-1" aria-label="Off azalt">−</button><output class="say ty-sayi" data-offsay>${g.off || 0}</output><button class="yuv" style="background:var(--yuz2)" data-off="1" aria-label="Off artır">+</button></div></div>`
-            : `<label class="sec-kutu"><span class="kck sol">Haftanın günü</span><select data-gunsec><option value="">Seçilmedi</option>${GUNAD.map((x, j) => `<option value="${j}"${g.gun === j ? " selected" : ""}>${x}</option>`).join("")}</select></label>`
+            ? `<div class="sec-kutu"><span class="kck sol">${T("Ardından off günü")}</span><div class="ty-sset" role="group" aria-label="${T("Ardından off günü")}"><button class="yuv" style="background:var(--yuz2)" data-off="-1" aria-label="${T("Off azalt")}">−</button><output class="say ty-sayi" data-offsay>${g.off || 0}</output><button class="yuv" style="background:var(--yuz2)" data-off="1" aria-label="${T("Off artır")}">+</button></div></div>`
+            : `<label class="sec-kutu"><span class="kck sol">${T("Haftanın günü")}</span><select data-gunsec><option value="">${T("Seçilmedi")}</option>${GUNAD.map((x, j) => `<option value="${j}"${g.gun === j ? " selected" : ""}>${x}</option>`).join("")}</select></label>`
         }
       </div>
       ${g.not ? `<p class="kck sol ty-gnot">${kac(g.not)}</p>` : ""}
-      <div class="ty-liste">${g.har.length ? g.har.map((h, j) => harHtml(h, j)).join("") : '<p class="kck sol">Bu günde hareket yok.</p>'}</div>
-      <div class="kumanda"><button class="dug ikn" data-ekle>Hareket ekle</button><button class="dug ikn" data-gunsil>Günü sil</button></div></section>`,
+      ${t.takvim === "dongu" && g.off && g.offNot ? `<p class="kck sol ty-gnot">${T("Off günü: {not}", { not: kac(g.offNot) })}</p>` : ""}
+      <div class="ty-liste">${g.har.length ? g.har.map((h, j) => harHtml(h, j)).join("") : `<p class="kck sol">${T("Bu günde hareket yok.")}</p>`}</div>
+      <div class="kumanda"><button class="dug ikn" data-ekle>${T("Hareket ekle")}</button><button class="dug ikn" data-gunsil>${T("Günü sil")}</button></div></section>`,
     )
     .join("");
   $$(".ty-gun", kutu).forEach((k) => gunBagla(k, t.gunler[+k.dataset.g]));
@@ -465,8 +476,8 @@ function gunBagla(k, g) {
     };
     if (!g.har.length) return sil();
     tabaka(
-      `${g.ad} silinsin mi?`,
-      `<p>Bu günün ${g.har.length} hareketi de gider.</p><div class="kumanda"><button class="dug" data-evet>Sil</button><button class="dug ikn" data-vazgec>Vazgeç</button></div>`,
+      T("{ad} silinsin mi?", { ad: gunAd(g.ad) }),
+      `<p>${T("Bu günün {n} hareketi de gider.", { n: g.har.length })}</p><div class="kumanda"><button class="dug" data-evet>${T("Sil")}</button><button class="dug ikn" data-vazgec>${T("Vazgeç")}</button></div>`,
       (d, kapat) => {
         $("[data-vazgec]", d).onclick = kapat;
         $("[data-evet]", d).onclick = () => (kapat(), sil());
@@ -475,7 +486,7 @@ function gunBagla(k, g) {
   };
   $("[data-ekle]", k).onclick = () =>
     secTabaka(
-      "Hareket ekle",
+      T("Hareket ekle"),
       tumHareketler(),
       (id) => {
         g.har.push(varsayilanHar(id, g));
@@ -492,7 +503,7 @@ function harBagla(r, g, h) {
   const j = g.har.indexOf(h);
   const degis = () =>
     secTabaka(
-      `${hAd(h)} yerine`,
+      T("{ad} yerine", { ad: hAd(h) }),
       adayliListe(h),
       (id) => {
         h.id = id;
@@ -551,11 +562,11 @@ function harBagla(r, g, h) {
     tabaka(
       hAd(h),
       `<div class="ty-menu">
-        <button class="dug ikn tam" data-m="degis">Değiştir</button>
-        <button class="dug ikn tam" data-m="ozel">Kendi hareketim olarak ekle</button>
-        <button class="dug ikn tam" data-m="yukari"${j === 0 ? " disabled" : ""}>Yukarı taşı</button>
-        <button class="dug ikn tam" data-m="asagi"${j === g.har.length - 1 ? " disabled" : ""}>Aşağı taşı</button>
-        <button class="dug ikn tam" data-m="sil">Sil</button></div>`,
+        <button class="dug ikn tam" data-m="degis">${T("Değiştir")}</button>
+        <button class="dug ikn tam" data-m="ozel">${T("Kendi hareketim olarak ekle")}</button>
+        <button class="dug ikn tam" data-m="yukari"${j === 0 ? " disabled" : ""}>${T("Yukarı taşı")}</button>
+        <button class="dug ikn tam" data-m="asagi"${j === g.har.length - 1 ? " disabled" : ""}>${T("Aşağı taşı")}</button>
+        <button class="dug ikn tam" data-m="sil">${T("Sil")}</button></div>`,
       (d, kapat) => {
         const yap = {
           degis,
@@ -599,7 +610,7 @@ function tanininCiz() {
   const kutu = $("#ty-tanin");
   if (kutu)
     kutu.innerHTML = yok.length
-      ? `<div class="not ty-tanin"><b>Tanınmayanlar (${yok.length})</b><div class="ty-liste">${yok.map((x, i) => `<div class="ty-tsat"><span>${kac(x.h.ad || x.h.ham)}</span><button class="cip" data-tdeg="${i}">Düzelt</button></div>`).join("")}</div></div>`
+      ? `<div class="not ty-tanin"><b>${T("Tanınmayanlar ({n})", { n: yok.length })}</b><div class="ty-liste">${yok.map((x, i) => `<div class="ty-tsat"><span>${kac(x.h.ad || x.h.ham)}</span><button class="cip" data-tdeg="${i}">${T("Düzelt")}</button></div>`).join("")}</div></div>`
       : "";
   $$("[data-tdeg]", kutu || document).forEach((b) => {
     b.onclick = () => {
@@ -634,7 +645,7 @@ function ozetCiz() {
   S?.yak(isik(v.k, 12));
   if (!top) {
     kutu.innerHTML =
-      '<p class="sol">Hareketler tanınınca hangi kasları çalıştırdığın burada görünür.</p>';
+      `<p class="sol">${T("Hareketler tanınınca hangi kasları çalıştırdığın burada görünür.")}</p>`;
     return;
   }
   const en = Object.keys(GRUP)
@@ -642,9 +653,9 @@ function ozetCiz() {
     .sort((x, z) => v.grup[z] - v.grup[x])
     .slice(0, 2);
   kutu.innerHTML = `${hacimHtml(v.grup, y.hedef)}
-    <p>${en.length ? `En çok çalışan: ${en.map((g) => `${GRUP[g].ad} haftada ${yaz1(v.grup[g])} set`).join(", ")}.` : ""}</p>
-    <p>${y.alt.length ? `Hedef çizgisinin altında: ${y.alt.map((g) => `${GRUP[g].ad} haftada ${Math.floor(v.grup[g])} set, hedef ${y.grup[g].hedef}`).join("; ")}.` : "Her ana kas hedef çizgisinde."}</p>
-    <p class="kck sol">Çizgi, bir kasın haftalık hedef set sayısı: ${y.hedef}. Yardımcı kas yarım set sayılır. Programı buna uydurmak zorunda değilsin.</p>`;
+    <p>${en.length ? T("En çok çalışan: {l}.", { l: en.map((g) => T("{g} haftada {n} set", { g: T(GRUP[g].ad), n: yaz1(v.grup[g]) })).join(", ") }) : ""}</p>
+    <p>${y.alt.length ? T("Hedef çizgisinin altında: {l}.", { l: y.alt.map((g) => T("{g} haftada {n} set, hedef {h}", { g: T(GRUP[g].ad), n: Math.floor(v.grup[g]), h: y.grup[g].hedef })).join("; ") }) : T("Her ana kas hedef çizgisinde.")}</p>
+    <p class="kck sol">${T("Çizgi, bir kasın haftalık hedef set sayısı: {n}. Yardımcı kas yarım set sayılır. Programı buna uydurmak zorunda değilsin.", { n: y.hedef })}</p>`;
 }
 
 /* ---------------------------------------------------------------- the draft becomes the program */
@@ -653,20 +664,20 @@ function kaydet(onayli) {
   engel("");
   const dolu = t.gunler.filter((g) => g.har.length);
   if (!dolu.length)
-    return engel("Programda hareket yok. Bir güne hareket ekle.");
+    return engel(T("Programda hareket yok. Bir güne hareket ekle."));
   const dongu = t.takvim === "dongu";
   if (dolu.length > 7)
     return engel(
       dongu
-        ? "Döngüde en çok 7 antrenman günü olur. Fazla günleri sil."
-        : "Haftada en çok 7 gün olur. Fazla günleri sil.",
+        ? T("Döngüde en çok 7 antrenman günü olur. Fazla günleri sil.")
+        : T("Haftada en çok 7 gün olur. Fazla günleri sil."),
     );
   const yok = dolu.flatMap((g) => g.har).filter((h) => !tanimli(h));
   if (yok.length)
     return engel(
-      `${yok.length} hareketi tanıyamadım. Değiştir, kendi hareketim olarak ekle ya da çıkar.`,
+      T("{n} hareketi tanıyamadım. Değiştir, kendi hareketim olarak ekle ya da çıkar.", { n: yok.length }),
       [
-        "Tanınmayanları çıkar",
+        T("Tanınmayanları çıkar"),
         () => {
           for (const g of t.gunler) g.har = g.har.filter(tanimli);
           yeniden();
@@ -676,8 +687,8 @@ function kaydet(onayli) {
     );
   if (D.prog && !onayli) {
     return tabaka(
-      "Programın değişsin mi?",
-      `<p>Şimdiki programın "${kac(D.prog.ad || "Programım")}" yerine bu program gelir. Antrenman kayıtların silinmez. Eski program son 5 programın arasında kalır.</p><div class="kumanda"><button class="dug" data-evet>Değiştir</button><button class="dug ikn" data-vazgec>Vazgeç</button></div>`,
+      T("Programın değişsin mi?"),
+      `<p>${T('Şimdiki programın "{ad}" yerine bu program gelir. Antrenman kayıtların silinmez. Eski program son 5 programın arasında kalır.', { ad: kac(gunAd(D.prog.ad || "Programım")) })}</p><div class="kumanda"><button class="dug" data-evet>${T("Değiştir")}</button><button class="dug ikn" data-vazgec>${T("Vazgeç")}</button></div>`,
       (d, kapat) => {
         $("[data-vazgec]", d).onclick = kapat;
         $("[data-evet]", d).onclick = () => (kapat(), kaydet(true));
@@ -708,6 +719,7 @@ function kaydet(onayli) {
           ...(h.not ? { not: String(h.not).slice(0, 200) } : {}),
         };
       }),
+      ...(g.not ? { not: String(g.not).slice(0, 200) } : {}),
     }));
   if (!dongu) gunler.sort((x, y) => x.gun - y.gun); // a cycle keeps its order
   const ort = gunler.reduce((s, g) => s + dakika(g), 0) / gunler.length;
@@ -740,10 +752,16 @@ function kaydet(onayli) {
       hacim: hacim(gunler),
       a,
       ad: String(t.ad || "").trim() || "Kendi programım",
+      ...(t.not ? { notlar: String(t.not).slice(0, 4000) } : {}),
       kendi: true,
       yeni: true,
       ...(dongu
-        ? { dongu: { off: dolu.map((g) => sinir(Math.round(+g.off) || 0, 0, 3)) } }
+        ? {
+            dongu: {
+              off: dolu.map((g) => sinir(Math.round(+g.off) || 0, 0, 3)),
+              not: dolu.map((g) => String(g.offNot || "").slice(0, 200)),
+            },
+          }
         : {}),
     },
     sira: 0,

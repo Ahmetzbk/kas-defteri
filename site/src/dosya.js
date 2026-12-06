@@ -2,6 +2,8 @@
    oku(file) -> text, or throws an Error whose message is simple Turkish for the person.
    .txt .md .csv .tsv: UTF-8 or Windows-1254. .xlsx and .docx: a small zip reader of our own. .pdf: js/pdf.js, loaded only then. */
 
+import { t as T } from "./dil.js";
+
 export const MAKS_BAYT = 10 * 1024 * 1024;
 const MAKS_ACIK = 40 * 1024 * 1024; // the most a zip part may grow to
 
@@ -28,7 +30,7 @@ export function metinCoz(bayt) {
 /* ---------------------------------------------------------------- zip */
 async function sisir(u8) {
   if (typeof DecompressionStream === "undefined")
-    throw new Error("Bu tarayıcı dosyayı açamıyor. Yazıyı yapıştır.");
+    throw new Error(T("Bu tarayıcı dosyayı açamıyor. Yazıyı yapıştır."));
   const akis = new Blob([u8])
     .stream()
     .pipeThrough(new DecompressionStream("deflate-raw"));
@@ -41,7 +43,7 @@ async function sisir(u8) {
     top += value.length;
     if (top > MAKS_ACIK) {
       okur.cancel();
-      throw new Error("Dosya çok büyük açılıyor.");
+      throw new Error(T("Dosya çok büyük açılıyor."));
     }
     parca.push(value);
   }
@@ -65,7 +67,7 @@ export function zipAc(bayt) {
     }
   }
   if (e < 0)
-    throw new Error("Bu dosya açılamadı. Dosyanın bozuk olmadığına bak.");
+    throw new Error(T("Bu dosya açılamadı. Dosyanın bozuk olmadığına bak."));
   const say = v.getUint16(e + 10, true);
   let p = v.getUint32(e + 16, true);
   const r = {};
@@ -80,7 +82,7 @@ export function zipAc(bayt) {
     const yer = v.getUint32(p + 42, true);
     const bas = () => {
       if (yer + 30 > u.length)
-        throw new Error("Bu dosya açılamadı. Dosyanın bozuk olmadığına bak.");
+        throw new Error(T("Bu dosya açılamadı. Dosyanın bozuk olmadığına bak."));
       const b =
         yer + 30 + v.getUint16(yer + 26, true) + v.getUint16(yer + 28, true);
       return u.subarray(b, b + boy);
@@ -90,7 +92,7 @@ export function zipAc(bayt) {
         ? bas()
         : yontem === 8
           ? sisir(bas())
-          : Promise.reject(new Error("Bu dosya açılamadı."));
+          : Promise.reject(new Error(T("Bu dosya açılamadı.")));
     p +=
       46 +
       v.getUint16(p + 28, true) +
@@ -123,7 +125,7 @@ const GENEL_AD = /^(sayfa|sheet|sayfa\s*|tablo|table)\s*\d*$/i;
 export async function xlsxMetin(bayt) {
   const z = zipAc(bayt);
   if (!z["xl/workbook.xml"])
-    throw new Error("Bu bir Excel dosyası gibi görünmüyor.");
+    throw new Error(T("Bu bir Excel dosyası gibi görünmüyor."));
   /* shared strings: the text of each <si>, without phonetic runs */
   const ortak = [];
   const ss = await yazi(z, "xl/sharedStrings.xml");
@@ -213,7 +215,7 @@ export async function xlsxMetin(bayt) {
 export async function docxMetin(bayt) {
   const z = zipAc(bayt);
   const xml = await yazi(z, "word/document.xml");
-  if (!xml) throw new Error("Bu bir Word dosyası gibi görünmüyor.");
+  if (!xml) throw new Error(T("Bu bir Word dosyası gibi görünmüyor."));
   return cozXml(
     xml
       .replace(/<w:tab\b[^>]*\/>/g, "\t")
@@ -237,7 +239,7 @@ async function pdfOku(tampon) {
     );
   } catch {
     throw new Error(
-      "PDF okuyucu yüklenemedi. Bağlantını kontrol et ya da yazıyı yapıştır.",
+      T("PDF okuyucu yüklenemedi. Bağlantını kontrol et ya da yazıyı yapıştır."),
     );
   }
   let t;
@@ -245,38 +247,38 @@ async function pdfOku(tampon) {
     t = await m.pdfMetin(tampon);
   } catch (e) {
     if (e && /password/i.test(String(e.name) + String(e.message)))
-      throw new Error("Bu PDF şifreli. Şifresiz kaydedip dene.");
-    throw new Error("PDF okunamadı. Yazıyı yapıştırmayı dene.");
+      throw new Error(T("Bu PDF şifreli. Şifresiz kaydedip dene."));
+    throw new Error(T("PDF okunamadı. Yazıyı yapıştırmayı dene."));
   }
   if (!/[a-zçğıöşü]{3}/i.test(t))
     throw new Error(
-      "Bu PDF bir resim gibi görünüyor, içinde yazı yok. Yazıyı yapıştır.",
+      T("Bu PDF bir resim gibi görünüyor, içinde yazı yok. Yazıyı yapıştır."),
     );
   return t;
 }
 
 /* ---------------------------------------------------------------- the door */
 export async function oku(dosya) {
-  if (!dosya) throw new Error("Dosya seçilmedi.");
+  if (!dosya) throw new Error(T("Dosya seçilmedi."));
   const ad = String(dosya.name || "").toLowerCase();
   const tur = String(dosya.type || "").toLowerCase();
   const uzanti = /\.([a-z0-9]+)$/.exec(ad)?.[1] || "";
   if (dosya.size > MAKS_BAYT)
-    throw new Error("Dosya çok büyük. En çok 10 MB olabilir.");
+    throw new Error(T("Dosya çok büyük. En çok 10 MB olabilir."));
   if (
     tur.startsWith("image/") ||
     ["jpg", "jpeg", "png", "webp", "heic", "heif", "gif", "bmp"].includes(
       uzanti,
     )
   )
-    throw new Error("Fotoğraftan okuma henüz yok, yazıyı yapıştır.");
+    throw new Error(T("Fotoğraftan okuma henüz yok, yazıyı yapıştır."));
   if (["xls", "ods", "numbers"].includes(uzanti))
     throw new Error(
-      "Bu Excel türünü okuyamıyorum. Dosyayı .xlsx olarak kaydet ya da yazıyı yapıştır.",
+      T("Bu Excel türünü okuyamıyorum. Dosyayı .xlsx olarak kaydet ya da yazıyı yapıştır."),
     );
   if (["doc", "pages", "rtf"].includes(uzanti))
     throw new Error(
-      "Bu dosya türünü okuyamıyorum. PDF ya da .docx olarak kaydet ya da yazıyı yapıştır.",
+      T("Bu dosya türünü okuyamıyorum. PDF ya da .docx olarak kaydet ya da yazıyı yapıştır."),
     );
   const tampon = await dosya.arrayBuffer();
   const u = new Uint8Array(tampon);
@@ -299,8 +301,8 @@ export async function oku(dosya) {
     metin = metinCoz(u);
   else
     throw new Error(
-      "Bu dosya türünü okuyamıyorum. PDF, Excel (.xlsx), CSV ya da düz yazı seç.",
+      T("Bu dosya türünü okuyamıyorum. PDF, Excel (.xlsx), CSV ya da düz yazı seç."),
     );
-  if (!String(metin).trim()) throw new Error("Dosyada yazı bulamadım.");
+  if (!String(metin).trim()) throw new Error(T("Dosyada yazı bulamadım."));
   return metin;
 }

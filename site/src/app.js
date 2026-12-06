@@ -11,10 +11,15 @@ import { ilerleme } from './ilerleme.js';
 import { gizlilik, hakkinda, gorusAc } from './yasal.js';
 import { olay } from './olay.js';
 import { uygulamaBasla } from './uygulama.js';
+import { hesapEkran, hesapBasla } from './hesap.js';
+import { beslenme } from './beslenme.js';
+import { sayfaCevir } from './dil.js';
+
+sayfaCevir();
 uygulamaBasla();
 
-const EKRAN = { bugun, ogren, basla, kur, hazir: hazirlar, program: programim, antrenman: oturumBasla, ozet, gelisim: ilerleme, yukle: yukleEkran, taslak: duzenEkran, tanis, gizlilik, hakkinda };
-const SEKME = { hareket: 'ogren', basla: 'program', kur: 'program', hazir: 'program', yukle: 'program', taslak: 'program', antrenman: 'bugun', ozet: 'bugun' };
+const EKRAN = { bugun, ogren, basla, kur, hazir: hazirlar, program: programim, antrenman: oturumBasla, ozet, gelisim: ilerleme, yukle: yukleEkran, taslak: duzenEkran, tanis, gizlilik, hakkinda, hesap: hesapEkran, beslenme };
+const SEKME = { hareket: 'ogren', basla: 'program', kur: 'program', hazir: 'program', yukle: 'program', taslak: 'program', antrenman: 'bugun', ozet: 'bugun', beslenme: 'bugun' };
 const YALIN = ['tanis', 'kur', 'antrenman']; // no tabs on these
 /* what is counted (anonymously, see olay.js), by screen */
 const SAYIM = { hareket: 'hareket', gelisim: 'gelisim', program: 'program', antrenman: 'antrenman_basla', ozet: 'antrenman_bitir' };
@@ -33,8 +38,7 @@ function ciz() {
   const sek = SEKME[ad] || ad;
   $$('.sekme a').forEach((x) => (x.hash === '#' + sek ? x.setAttribute('aria-current', 'page') : x.removeAttribute('aria-current')));
   $('#ben img').src = kapak('durus');
-  $('#orta').hash = D.prog ? 'antrenman' : 'basla';
-  $('#orta span').textContent = D.prog && D.oturum?.har?.some((x) => x.set.length) ? 'Devam' : 'Başla';
+  $('#suren').hidden = !(D.prog && D.oturum?.har?.some((x) => x.set.length)) || ad === 'antrenman' || ad === 'bugun';
   son = ad;
   if (SAYIM[ad]) olay(SAYIM[ad]);
   if (har) hareket(a.slice(8));
@@ -44,14 +48,17 @@ addEventListener('hashchange', () => {
   ciz();
   scrollTo(0, 0);
 });
-$('#ben').onclick = () => benAc(() => {
+const yeniden = () => {
   const y = scrollY;
   ciz();
   scrollTo(0, y);
-});
+};
+$('#ben').onclick = () => benAc(yeniden);
+addEventListener('kd-yenile', yeniden); // the account brought new data
 document.addEventListener('click', (e) => e.target.closest?.('[data-gorus]') && gorusAc());
 olay('ac');
 ozelYukle();
 if (location.hash && !D.tanis) D.tanis = true;
 ciz();
+hesapBasla();
 document.documentElement.dataset.hazir = 1;

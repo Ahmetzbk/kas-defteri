@@ -1,28 +1,37 @@
 /* Shared by the screens: what is remembered, the one stage, the sheet from below, the small pieces, the line chart. */
 import { HAREKETLER as H, GRUP, KAS } from './veri.js';
 import { sahne } from './sahne.js';
+import { t, sayi, tarih as tarihD, DIL, YER } from './dil.js';
 
 export const $ = (s, k = document) => k.querySelector(s);
 export const $$ = (s, k = document) => [...k.querySelectorAll(s)];
 export const ek = $('#ekran');
 export const kac = (x) => String(x).replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
-export const yaz1 = (n) => n.toLocaleString('tr', { maximumFractionDigits: 1 });
-export const GUNAD = ['Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi', 'Pazar'];
-export const GUNK = ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'];
-export const tarih = (t, o = { day: 'numeric', month: 'long' }) => new Date(t).toLocaleDateString('tr', o);
+export const yaz1 = (n) => sayi(n, { maximumFractionDigits: 1 });
+/* the weekday names, Monday first: the Turkish ones as written, the others from the language's own calendar */
+const gunler = (uzun, tr) => (DIL === 'tr' ? tr : [...Array(7)].map((_, i) => { // 5 January 2026 is a Monday
+  const s = new Intl.DateTimeFormat(YER, { weekday: uzun ? 'long' : 'short' }).format(new Date(2026, 0, 5 + i)).replace(/\.$/, '');
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}));
+export const GUNAD = gunler(true, ['Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi', 'Pazar']);
+export const GUNK = gunler(false, ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz']);
+export const tarih = (x, o = { day: 'numeric', month: 'long' }) => tarihD(new Date(x), o);
 export const git = (x) => (location.hash = x);
 export const tkr = (x) => (x.t[0] === x.t[1] ? String(x.t[0]) : x.t.join('-'));
 
-/* what this browser remembers (the demo has no account) */
+/* what this browser remembers (with an account, hesap.js also keeps it on the server) */
 export const D = { kim: 'boga', tanis: false, cevap: { seviye: 1, hedef: 'kas', gun: 3, yer: 'salon', sure: 45, agri: [], dur: [] }, prog: null, sira: 0, oturum: null, gecmis: [], kilo: [], hnot: {} };
 try {
   Object.assign(D, JSON.parse(localStorage.getItem('kd-site') || '{}'));
 } catch {}
-export const sakla = () => {
+let saklaF = () => {
   try {
     localStorage.setItem('kd-site', JSON.stringify(D));
   } catch {}
 };
+export const sakla = () => saklaF();
+/* a feature wraps the save (the account's sync): saklaSar((f0) => () => { ...; return f0(); }) */
+export const saklaSar = (s) => (saklaF = s(saklaF));
 /* the example log, only in this page's memory */
 export const G = { ornek: null };
 export const gecmis = () => G.ornek || D.gecmis;
@@ -35,7 +44,7 @@ export function plaka(n) {
   for (let i = 0; i < 3; i++) p.push(`<rect x="${18 + i * 8}" y="${3 + i * 1.5}" width="6" height="${18 - i * 3}" rx="2"${i < n ? '' : ' fill="none" stroke="currentColor" stroke-opacity=".35" stroke-width="1.5"'}/>`);
   return `<svg viewBox="0 0 62 24" aria-hidden="true"><path d="M0 12h56" stroke="currentColor" stroke-width="3" stroke-linecap="round" opacity=".5"/><rect x="13" y="8" width="3" height="8" fill="currentColor" opacity=".7"/><g fill="var(--vurgu)">${p.join('')}</g></svg>`;
 }
-export const ZOR = ['', 'Kolay teknik', 'Orta teknik', 'Zor teknik'];
+export const ZOR = ['', t('Kolay teknik'), t('Orta teknik'), t('Zor teknik')];
 export const zorluk = (h) => `<span class="plk">${plaka(h.zor)}${ZOR[h.zor]}</span>`;
 /* a move without an animation yet is shown by its main muscle lit on the standing figure */
 const ilkKas = (h) => Object.keys(h.k).sort((a, b) => h.k[b] - h.k[a])[0];
@@ -47,7 +56,7 @@ export const kucuk = (id) => `<img class="kcr" src="${kapak(id)}" alt="" width="
 export const dizi = (l, en = 6) => `<span class="dizi" aria-hidden="true">${l.slice(0, l.length > en ? en - 1 : en).map(kucuk).join('')}${l.length > en ? `<span class="say">+${l.length - en + 1}</span>` : ''}</span>`;
 /* a move's card */
 const OYNA = '<i><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.500v15l12-7.500z"/></svg></i>';
-export const kart = (h) => `<a class="kart" href="#hareket-${h.id}"><span class="kart-r"><img src="${kapak(h.id)}" alt="" width="420" height="420" loading="lazy">${h.oku ? OYNA : ''}</span><span><b>${kac(h.ad)}</b><span class="kck sol">${anaKas(h)}</span></span></a>`;
+export const kart = (h) => `<a class="kart" href="#hareket-${h.id}"><span class="kart-r"><img src="${kapak(h.id)}" alt="" width="420" height="420" loading="lazy">${h.oku ? OYNA : ''}</span><span><b>${kac(t(h.ad))}</b><span class="kck sol">${anaKas(h)}</span></span></a>`;
 /* tabs inside a page */
 export const bolumHtml = (ad, l, sec) => `<div class="ikili bolum" role="tablist" aria-label="${ad}">${l.map(([k, x]) => `<button role="tab" data-bolum="${k}" aria-selected="${k === sec}">${x}</button>`).join('')}</div>`;
 export const bolumKur = (f, k = ek) => $$('[data-bolum]', k).forEach((b) => {
@@ -58,7 +67,7 @@ export const bolumKur = (f, k = ek) => $$('[data-bolum]', k).forEach((b) => {
 });
 
 /* the two or three muscles a move is mainly for */
-export const anaKas = (h) => Object.keys(h.k).filter((k) => h.k[k] === 1).map((k) => KAS[k]).join(', ');
+export const anaKas = (h) => Object.keys(h.k).filter((k) => h.k[k] === 1).map((k) => t(KAS[k])).join(', ');
 export const TIK = '<svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 13l4.5 4.5L19 7"/></svg>';
 export const OK = '<svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>';
 
@@ -74,7 +83,7 @@ export function sahneKur(yer, id, pay, bosKas = 0, ayir = false, etkSay = 0) {
   try {
     S ??= sahne(cv);
   } catch {
-    $('.bilgi', yer)?.replaceChildren('Bu cihazda 3B açılamadı, resim gösteriliyor.');
+    $('.bilgi', yer)?.replaceChildren(t('Bu cihazda 3B açılamadı, resim gösteriliyor.'));
     return null;
   }
   cv.style.touchAction = 'pan-y';
@@ -84,7 +93,7 @@ export function sahneKur(yer, id, pay, bosKas = 0, ayir = false, etkSay = 0) {
     .then(() => {
       if (yer.contains(cv) && D.kim === kim) requestAnimationFrame(() => requestAnimationFrame(() => yer.classList.add('hazir')));
     })
-    .catch(() => $('.bilgi', yer)?.replaceChildren('Model yüklenemedi. Bağlantını kontrol edip sayfayı yenile.'));
+    .catch(() => $('.bilgi', yer)?.replaceChildren(t('Model yüklenemedi. Bağlantını kontrol edip sayfayı yenile.')));
   return S;
 }
 export const sahneDur = () => S && Object.assign(S.st, { acik: false, olay: null, dokun: null, bosKas: 0, etk: null });
@@ -128,7 +137,7 @@ function etiketKur(yer) {
     }
     let cz = '';
     for (const { id, ana, x, y, gor } of l) {
-      const e = (el[id] ||= Object.assign(document.createElement('span'), { className: 'etk', innerHTML: `<i></i><b>${KAS[id]}</b>` }));
+      const e = (el[id] ||= Object.assign(document.createElement('span'), { className: 'etk', innerHTML: `<i></i><b>${t(KAS[id])}</b>` }));
       if (!e.isConnected) yer.append(e);
       e.hidden = !gor;
       e.classList.toggle('yar', !ana);
@@ -146,15 +155,15 @@ function etiketKur(yer) {
     for (const id in el) if (!l.some((z) => String(z.id) === id && z.gor)) el[id].hidden = true;
   };
 }
-export const sahneHtml = (resim, ic = '', sinif = '') => `<div class="sahne ${sinif}" id="sahne"><img src="${kapak(resim)}" alt="" width="420" height="420"><span class="bilgi">3B model yükleniyor (3 MB)</span>${ic}</div>`;
-export const aciHtml = `<button class="cip" data-aci="0">Ön</button><button class="cip" data-aci="1.57">Yan</button><button class="cip" data-aci="3.14">Arka</button>`;
+export const sahneHtml = (resim, ic = '', sinif = '') => `<div class="sahne ${sinif}" id="sahne"><img src="${kapak(resim)}" alt="" width="420" height="420"><span class="bilgi">${t('3B model yükleniyor (3 MB)')}</span>${ic}</div>`;
+export const aciHtml = `<button class="cip" data-aci="0">${t('Ön')}</button><button class="cip" data-aci="1.57">${t('Yan')}</button><button class="cip" data-aci="3.14">${t('Arka')}</button>`;
 export const aciKur = (k = ek) => $$('[data-aci]', k).forEach((b) => (b.onclick = () => S?.bak(+b.dataset.aci)));
 
 /* ---------------------------------------------------------------- the sheet from below */
 export function tabaka(baslik, ic, kur) {
   const d = document.createElement('dialog');
   d.className = 'tabaka';
-  d.innerHTML = `<div class="tbk-ust"><h2>${baslik}</h2><button class="yuv" data-kapat aria-label="Kapat"><svg class="ik" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div class="tbk-ic">${ic}</div>`;
+  d.innerHTML = `<div class="tbk-ust"><h2>${baslik}</h2><button class="yuv" data-kapat aria-label="${t('Kapat')}"><svg class="ik" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div class="tbk-ic">${ic}</div>`;
   document.body.append(d);
   const kapat = () => d.close();
   d.addEventListener('close', () => d.remove());
@@ -169,7 +178,7 @@ addEventListener('hashchange', () => $$('dialog').forEach((d) => d.close()));
 /* bars per group, with the week's line where there is one */
 export function hacimHtml(v, hdf) {
   const en = Math.max(hdf * 1.6, ...Object.values(v), 1);
-  return `<div class="hacim">${Object.entries(GRUP).map(([g, x]) => `<div><b>${x.ad}</b><span class="ray"><i class="${g !== 'karin' && v[g] < hdf ? 'az' : ''}" style="width:${(v[g] / en) * 100}%"></i>${g === 'karin' ? '' : `<u style="left:${(hdf / en) * 100}%"></u>`}</span><span class="kck say">${yaz1(v[g])} set</span></div>`).join('')}</div>`;
+  return `<div class="hacim">${Object.entries(GRUP).map(([g, x]) => `<div><b>${t(x.ad)}</b><span class="ray"><i class="${g !== 'karin' && v[g] < hdf ? 'az' : ''}" style="width:${(v[g] / en) * 100}%"></i>${g === 'karin' ? '' : `<u style="left:${(hdf / en) * 100}%"></u>`}</span><span class="kck say">${t('{n} set', { n: yaz1(v[g]) })}</span></div>`).join('')}</div>`;
 }
 /* muscle weights turned into light */
 export const isik = (k, en) => Object.fromEntries(Object.entries(k).map(([i, v]) => [i, Math.min(1, v / en)]));
@@ -189,7 +198,7 @@ export function grafik(yer, l, birim) {
   const y = (v) => ust + (1 - (v - a) / (u - a)) * (h - ust - alt);
   const iz = [a + (u - a) * 0.1, (a + u) / 2, a + (u - a) * 0.9].map((v) => Math.round(v * 2) / 2);
   const son = l[l.length - 1];
-  yer.innerHTML = `<svg width="100%" height="${h}" viewBox="0 0 ${w} ${h}" role="img" aria-label="${l.length} kayıt, ${yaz1(l[0].v)} ${birim} ile başladı, ${yaz1(son.v)} ${birim} oldu">
+  yer.innerHTML = `<svg width="100%" height="${h}" viewBox="0 0 ${w} ${h}" role="img" aria-label="${t('{n} kayıt, {a} {u} ile başladı, {b} {u} oldu', { n: l.length, a: yaz1(l[0].v), b: yaz1(son.v), u: birim })}">
     ${[...new Set(iz)].map((v) => `<path d="M${sol} ${y(v)}H${w - sag}" class="gr-iz"/><text x="${sol - 8}" y="${y(v) + 4}" text-anchor="end">${yaz1(v)}</text>`).join('')}
     <text x="${sol}" y="${h - 6}">${tarih(t0, { day: 'numeric', month: 'short' })}</text>${t1 > t0 ? `<text x="${w - sag}" y="${h - 6}" text-anchor="end">${tarih(t1, { day: 'numeric', month: 'short' })}</text>` : ''}
     <path class="gr-ck" d="M${l.map((p) => `${x(p.t).toFixed(1)} ${y(p.v).toFixed(1)}`).join('L')}"/>

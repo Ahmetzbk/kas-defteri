@@ -31,7 +31,7 @@ export function sahne(cv, { golge = true, oran = 2 } = {}) {
   ana.shadow.radius = 5;
   Object.assign(ana.shadow.camera, { left: -14, right: 14, top: 14, bottom: -14, near: 4, far: 60 });
   s.add(ana);
-  const arka = new T.DirectionalLight(0xbfd4ff, 1.9);
+  const arka = new T.DirectionalLight(0xff6a5e, 1.9);
   arka.position.set(-12, 12, -14);
   s.add(arka);
   const yer = new T.Mesh(new T.CircleGeometry(40, 48), new T.ShadowMaterial({ opacity: 0.24 }));

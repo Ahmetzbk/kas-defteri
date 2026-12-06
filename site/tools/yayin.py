@@ -8,7 +8,7 @@ D = os.path.join(K, 'dist')
 SITE = (sys.argv[1] if len(sys.argv) > 1 else '').rstrip('/')
 AD = 'Kas Defteri'
 ACIKLAMA = 'Kas Defteri: sana uygun antrenman programını kurar, hareketleri 3B bir modelle gösterir ve gelişimini kaydeder. Deneme sürümü.'
-CSP = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; media-src 'none'; object-src 'none'; worker-src 'self' blob:; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+CSP = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://world.openfoodfacts.org; media-src 'none'; object-src 'none'; worker-src 'self' blob:; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
 
 
 def yaz(yol, icerik):
@@ -59,6 +59,9 @@ for a, b in (('kapak.jpg', 'kapak.jpg'), ('favicon.svg', 'favicon.svg'), ('icon-
 src = open(os.path.join(K, 'index.html'), encoding='utf8').read()
 stil = re.search(r'<style>(.*?)</style>', src, re.S).group(1)
 govde = src[src.index('</style>') + len('</style>'):].strip()
+# the one inline script (the user's light/dark pick before the first paint) is allowed by its hash
+TEMA = re.search(r'<script>(.*?)</script>', govde, re.S).group(1)
+CSP = CSP.replace("script-src 'self'", "script-src 'self' 'sha256-" + base64.b64encode(hashlib.sha256(TEMA.encode('utf8')).digest()).decode() + "'")
 # the script's address carries its build, so a kept old copy is never paired with a new page
 JSV = hashlib.sha256(open(os.path.join(D, 'js', 'app.js'), 'rb').read()).hexdigest()[:10]
 govde = govde.replace('src="js/app.js"', f'src="/js/app.js?v={JSV}"')
@@ -71,8 +74,8 @@ sayfa = f'''<!doctype html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#3f66e6" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#2c4ab4" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#f2f2f7">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#000000">
 <title>{AD}</title>
 <meta name="description" content="{html.escape(ACIKLAMA)}">
 {og}
@@ -104,7 +107,7 @@ yaz('manifest.webmanifest', json.dumps({
     'shortcuts': [{'name': 'Antrenmana başla', 'short_name': 'Başla', 'url': '/#antrenman', 'icons': [{'src': '/simge/icon-192.png', 'sizes': '192x192'}]},
                   {'name': 'Gelişim', 'url': '/#gelisim', 'icons': [{'src': '/simge/icon-192.png', 'sizes': '192x192'}]},
                   {'name': 'Hareketler', 'url': '/#ogren', 'icons': [{'src': '/simge/icon-192.png', 'sizes': '192x192'}]}],
-    'background_color': '#f1f4fc', 'theme_color': '#3f66e6',
+    'background_color': '#f2f2f7', 'theme_color': '#f2f2f7',
     'icons': [{'src': '/simge/icon-192.png', 'sizes': '192x192', 'type': 'image/png', 'purpose': 'any'}, {'src': '/simge/icon-512.png', 'sizes': '512x512', 'type': 'image/png', 'purpose': 'any'},
               {'src': '/simge/icon-512.png', 'sizes': '512x512', 'type': 'image/png', 'purpose': 'maskable'}],
 }, ensure_ascii=False, indent=1) + '\n')
@@ -115,7 +118,7 @@ yaz('_headers', f'''/*
   X-Content-Type-Options: nosniff
   X-Robots-Tag: {'all' if ACIK else 'noindex'}
   Referrer-Policy: no-referrer
-  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()
+  Permissions-Policy: camera=(self), microphone=(self), geolocation=(), payment=(), usb=(), interest-cohort=()
   Content-Security-Policy: {CSP}
 /
   {KISA}

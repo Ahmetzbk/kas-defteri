@@ -1,9 +1,11 @@
 /* Kas Defteri on Cloudflare Workers: the static site (dist/) is served by the assets binding; this Worker only runs
-   for /olay, /gorus and /rapor.
+   for /olay, /gorus, /rapor and /api/*.
    POST /olay {ad}  counts one of a few named events in a per-day row: no address, no id, no user agent is stored.
    POST /gorus {puan, metin, ekran, en}  stores a short feedback with the date only.
    GET  /rapor?k=<secret>  the counters and the feedback as JSON (the RAPOR secret).
+   /api/*  accounts and the person's data (worker/hesap.js).
    Without the DB binding the POSTs answer 204 and do nothing. */
+import { hesap } from './hesap.js';
 
 export const OLAYLAR = ['ac', 'program', 'antrenman_basla', 'antrenman_bitir', 'hareket', 'gelisim'];
 export const GUNLUK_GORUS = 200; // feedback rows a day, in total
@@ -20,7 +22,7 @@ function ayniKaynak(q) {
 }
 
 /* the body as JSON, or a status to answer with */
-async function govde(q, en) {
+export async function govde(q, en) {
   if (!ayniKaynak(q)) return { kod: 403 };
   if (!(q.headers.get('content-type') || '').toLowerCase().startsWith('application/json')) return { kod: 415 };
   if (+(q.headers.get('content-length') || 0) > en) return { kod: 413 };
@@ -83,6 +85,7 @@ export default {
     try {
       if (p === '/olay' || p === '/gorus') return q.method === 'POST' ? (p === '/olay' ? await olay(q, env) : await gorus(q, env)) : bos(405);
       if (p === '/rapor') return q.method === 'GET' ? await rapor(q, env) : bos(405);
+      if (p.startsWith('/api/')) return await hesap(q, env);
     } catch {
       return bos(500);
     }

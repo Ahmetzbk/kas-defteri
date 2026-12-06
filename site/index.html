@@ -2,29 +2,47 @@
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..900&display=swap">
 <style>
-/* Layout: a phone app. The mascot's stage fills the top, edge to edge, and the page comes over it as a rounded sheet; the thumb
-   bar floats at the bottom with the one thing to do in its middle. The cobalt of the stage is the answer to the mascots' orange
-   skin and navy kit. Amber is the thing to press, red is only ever a working muscle, green is done. */
+/* Layout: a phone app. The mascot's stage fills the top of Bugün and the page comes over it as a sheet. Calm by default,
+   in the manner of the phone's own apps: the phone's font, flat surfaces, hairlines, one accent (ember red) only on the
+   thing to press, the chosen tab and progress; green is done. Light follows the phone; data-theme="light"|"dark" is the
+   user's own pick (the inline script after this style block). The workout screen is the loud place (athlete mode). */
 :root {
-  --zemin: #f1f4fc; --yuz: #ffffff; --yuz2: #e5eaf8; --yazi: #0f1836; --sol: #4e597e; --cizgi: #d3daee;
-  --sah1: #8fb1ff; --sah2: #3f66e6; --sah3: #2b4ac2; --lac: #131c42; --lac-sol: #a9b5e0;
-  --vurgu: #2646c6; --vurgu-yazi: #ffffff; --vurgu2: #dce4ff; --ana: #ffbf2e; --ana-yazi: #1c1504; --kas: #d3222b; --kas2: #eb9a94; --iyi: #0f6b49; --iyi2: #d3efe1; --uyari: #fff0c9;
-  --baslik: Archivo, system-ui, sans-serif; --metin: Archivo, system-ui, sans-serif; --alt: 66px; --sg: env(safe-area-inset-bottom, 0px); --su: env(safe-area-inset-top, 0px);
+  --zemin: #f2f2f7; --yuz: #ffffff; --yuz2: #e9e9ee; --yazi: #0b0b0c; --sol: #6c6c70; --cizgi: #e3e3e8; --ayrac: #c6c6c8;
+  --sah1: #ffffff; --sah2: #eeeef2; --sah3: #dcdce3; --sah-yazi: #0b0b0c; --sah-sol: #55555b;
+  --lac: #1c1c1e; --lac-sol: #8e8e93; --ikili-sec: #ffffff;
+  --vurgu: #c8321a; --vurgu-yazi: #ffffff; --vurgu2: #fbe7e2; --ana: #c8321a; --ana-yazi: #ffffff; --sil: #d70015;
+  --kas: #d3222b; --kas2: #eb9a94; --iyi: #1f8a4c; --iyi2: #e2f3e8; --uyari: #fff3d1;
+  --golge: rgb(0 0 0 / .1);
+  --metin: -apple-system, BlinkMacSystemFont, system-ui, "Segoe UI", Roboto, "Helvetica Neue", sans-serif; --baslik: var(--metin);
+  --sert: Archivo, var(--metin);
+  --alt: 66px; --sg: env(safe-area-inset-bottom, 0px); --su: env(safe-area-inset-top, 0px);
+  color-scheme: light;
 }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
-  --zemin: #0c1127; --yuz: #171f3e; --yuz2: #232c53; --yazi: #eef2ff; --sol: #aab5dc; --cizgi: #2d3762;
-  --sah1: #5f84ee; --sah2: #2c4ab4; --sah3: #1c3183; --lac: #202b5a; --lac-sol: #b3bee6;
-  --vurgu: #a9bdff; --vurgu-yazi: #0e1535; --vurgu2: #27336a; --kas: #ff6b62; --kas2: #a3514f; --iyi: #74dcab; --iyi2: #173f33; --uyari: #43371a; color-scheme: dark } }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --zemin: #000000; --yuz: #1c1c1e; --yuz2: #2c2c2e; --yazi: #ffffff; --sol: #98989f; --cizgi: #2c2c2e; --ayrac: #38383a;
+    --sah1: #3a1418; --sah2: #170a0c; --sah3: #050505; --sah-yazi: #ffffff; --sah-sol: #c7c7cc;
+    --lac: #e5e5ea; --lac-sol: #8e8e93; --ikili-sec: #636366;
+    --vurgu: #ff6b4a; --vurgu-yazi: #000000; --vurgu2: #3a1a13; --ana: #ff6b4a; --ana-yazi: #000000; --sil: #ff453a;
+    --kas: #ff3b45; --kas2: #8d2a30; --iyi: #30d158; --iyi2: #0d2a18; --uyari: #3a2e0c;
+    --golge: rgb(0 0 0 / .5);
+    color-scheme: dark;
+  }
+}
 :root[data-theme="dark"] {
-  --zemin: #0c1127; --yuz: #171f3e; --yuz2: #232c53; --yazi: #eef2ff; --sol: #aab5dc; --cizgi: #2d3762;
-  --sah1: #5f84ee; --sah2: #2c4ab4; --sah3: #1c3183; --lac: #202b5a; --lac-sol: #b3bee6;
-  --vurgu: #a9bdff; --vurgu-yazi: #0e1535; --vurgu2: #27336a; --kas: #ff6b62; --kas2: #a3514f; --iyi: #74dcab; --iyi2: #173f33; --uyari: #43371a; color-scheme: dark }
+  --zemin: #000000; --yuz: #1c1c1e; --yuz2: #2c2c2e; --yazi: #ffffff; --sol: #98989f; --cizgi: #2c2c2e; --ayrac: #38383a;
+  --sah1: #3a1418; --sah2: #170a0c; --sah3: #050505; --sah-yazi: #ffffff; --sah-sol: #c7c7cc;
+  --lac: #e5e5ea; --lac-sol: #8e8e93; --ikili-sec: #636366;
+  --vurgu: #ff6b4a; --vurgu-yazi: #000000; --vurgu2: #3a1a13; --ana: #ff6b4a; --ana-yazi: #000000; --sil: #ff453a;
+  --kas: #ff3b45; --kas2: #8d2a30; --iyi: #30d158; --iyi2: #0d2a18; --uyari: #3a2e0c;
+  --golge: rgb(0 0 0 / .5);
+  color-scheme: dark }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent }
 [hidden] { display: none !important }
 body { margin: 0; background: var(--zemin); color: var(--yazi); font: 400 16px/1.5 var(--metin); padding-bottom: calc(var(--alt) + var(--sg) + 44px); overflow-x: hidden }
 .gen { max-width: 1120px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)) }
-h1, h2, h3 { font-family: var(--baslik); font-weight: 800; line-height: 1.08; margin: 0; text-wrap: balance; letter-spacing: -.01em }
-h1 { font-size: clamp(27px, 7.2vw, 40px); font-stretch: 118%; font-weight: 850 }
+h1, h2, h3 { font-family: var(--baslik); font-weight: 700; line-height: 1.08; margin: 0; text-wrap: balance; letter-spacing: -.01em }
+h1 { font-size: clamp(27px, 7.2vw, 40px); font-stretch: 118%; font-weight: 700 }
 h2 { font-size: 20px; font-stretch: 108% }
 h3 { font-size: 16px; font-weight: 700 }
 p { margin: 0 }
@@ -43,7 +61,7 @@ a { color: inherit }
 .bas { position: absolute; inset: 0 0 auto; padding-top: var(--su); z-index: 5; pointer-events: none }
 .bas .gen { display: flex; align-items: center; gap: 12px; min-height: 64px }
 .bas .gen > * { pointer-events: auto }
-.ad { font: 850 18px/44px var(--baslik); font-stretch: 118%; text-decoration: none; margin-right: auto; letter-spacing: -.01em }
+.ad { font: 700 18px/44px var(--baslik); font-stretch: 118%; text-decoration: none; margin-right: auto; letter-spacing: -.01em }
 .yuzum { position: relative; width: 46px; height: 46px; border-radius: 23px; overflow: hidden; background: radial-gradient(circle at 50% 40%, var(--sah1), var(--sah2)); box-shadow: 0 0 0 2.5px var(--yuz); flex: none }
 .yuzum img { position: absolute; width: 150px; height: 150px; left: -54px; top: 2px; max-width: none; pointer-events: none }
 body:has(#ekran > .dolu) .ad { color: #fff }
@@ -72,9 +90,9 @@ body.yalin { padding-bottom: 0 }
 .satir { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap }
 .satir > a, .satir > .bag { min-height: 44px; display: grid; place-items: center; font-weight: 600; color: var(--vurgu); text-decoration: none }
 /* buttons, chips */
-.dug { min-height: 54px; padding: 8px 24px; border-radius: 27px; background: var(--ana); color: var(--ana-yazi); font: 750 17px/1.2 var(--baslik); text-align: center; text-decoration: none; display: inline-grid; place-items: center }
+.dug { min-height: 54px; padding: 8px 24px; border-radius: 27px; background: var(--ana); color: var(--ana-yazi); font: 700 17px/1.2 var(--baslik); text-align: center; text-decoration: none; display: inline-grid; place-items: center }
 .dug:active { transform: scale(.98) }
-.dug.ikn { background: var(--yuz2); color: var(--yazi); font-weight: 650 }
+.dug.ikn { background: var(--yuz2); color: var(--yazi); font-weight: 600 }
 .dug.tam { display: grid; width: 100% }
 .yuv { width: 44px; height: 44px; border-radius: 22px; background: var(--yuz); display: grid; place-items: center; flex: none; font: 600 22px/1 var(--baslik); text-align: center; color: var(--yazi) }
 .kumanda { display: flex; flex-wrap: wrap; gap: 8px }
@@ -112,7 +130,7 @@ body.yalin { padding-bottom: 0 }
 .etk-c path.yar { stroke-dasharray: 3 3 }
 .etk { position: absolute; inset: 0; z-index: 2; pointer-events: none }
 .etk i { position: absolute; left: calc(var(--x) - 5px); top: calc(var(--y) - 5px); width: 10px; height: 10px; border-radius: 5px; background: #d3222b; box-shadow: 0 0 0 2px #fff }
-.etk b { position: absolute; left: 14px; top: calc(var(--ly) - 12px); white-space: nowrap; font: 650 12px/1 var(--metin); color: #0f1836; background: rgb(255 255 255 / .94); padding: 6px 9px; border-radius: 12px; box-shadow: 0 2px 8px rgb(6 12 40 / .22) }
+.etk b { position: absolute; left: 14px; top: calc(var(--ly) - 12px); white-space: nowrap; font: 600 12px/1 var(--metin); color: #0f1836; background: rgb(255 255 255 / .94); padding: 6px 9px; border-radius: 12px; box-shadow: 0 2px 8px rgb(6 12 40 / .22) }
 .etk.sag b { left: auto; right: 14px }
 .etk.yar i { background: #f07a12; width: 8px; height: 8px; left: calc(var(--x) - 4px); top: calc(var(--y) - 4px) }
 .etk.yar b { font-weight: 500; box-shadow: inset 3px 0 0 #f07a12, 0 2px 8px rgb(6 12 40 / .22) }
@@ -135,7 +153,7 @@ body.yalin { padding-bottom: 0 }
 .takvim2 { row-gap: 10px }
 .takvim2 li:nth-child(n + 8) small { display: none }
 .takvim2 em { font-style: normal; font-size: 12px; line-height: 1; color: var(--sol); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
-.takvim2 .plan em { color: var(--vurgu); font-weight: 650 }
+.takvim2 .plan em { color: var(--vurgu); font-weight: 600 }
 .takvim2 .off i { color: var(--sol); opacity: .7 }
 .dongu-l { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px }
 .dongu-l li { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 10px }
@@ -143,6 +161,7 @@ body.yalin { padding-bottom: 0 }
 .adim-k { display: flex; align-items: center; gap: 8px }
 .adim-k .yuv { width: 44px; height: 44px }
 .adim-k b { min-width: 16px; text-align: center }
+.notlar { white-space: pre-line; overflow-wrap: anywhere }
 .topar { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px }
 .topar li { display: grid; grid-template-columns: 64px 1fr auto; align-items: center; gap: 10px; font-size: 15px }
 .topar-c { height: 10px; border-radius: 5px; background: var(--yuz2); overflow: hidden }
@@ -162,7 +181,7 @@ body.yalin { padding-bottom: 0 }
 /* the poster line on the stage, behind the figure */
 .afis { position: absolute; inset: calc(var(--su) + 64px) 16px auto; color: #fff; pointer-events: none }
 .afis small { display: block; margin-bottom: 4px; font-size: 15px; font-weight: 500; color: #eaf0ff }
-.afis h1 { font-size: clamp(34px, 10.4vw, 58px); font-stretch: 125%; font-weight: 900; line-height: .98; letter-spacing: -.02em }
+.afis h1 { font-size: clamp(34px, 10.4vw, 58px); font-stretch: 125%; font-weight: 700; line-height: .98; letter-spacing: -.02em }
 .sahne.afisli { height: min(60vh, 560px) }
 .sahne.afisli canvas, .sahne.afisli img { top: var(--us, 128px); height: calc(100% - var(--us, 128px)) }
 /* the tempo strip: the rep to scale, dragged to move the figure by hand */
@@ -189,7 +208,7 @@ body.yalin { padding-bottom: 0 }
 .kart-r img { width: 100%; height: 100%; display: block; object-fit: contain; padding: 5% }
 .kart-r i { position: absolute; right: 8px; bottom: 8px; width: 28px; height: 28px; border-radius: 14px; background: var(--yuz); display: grid; place-items: center; color: var(--yazi) }
 .kart-r i .ik { width: 13px; height: 13px; fill: currentColor; stroke-width: 1; margin-left: 2px }
-.kart b { font: 650 16px/1.2 var(--baslik); display: block }
+.kart b { font: 600 16px/1.2 var(--baslik); display: block }
 .kart .kck { font-size: 13px; line-height: 1.35; display: block }
 .plk { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--sol) }
 .plk svg { height: 24px; width: 62px; flex: none }
@@ -207,14 +226,14 @@ body.yalin { padding-bottom: 0 }
 .oran i { display: block; height: 12px; border-radius: 6px; background: var(--kas2) }
 .oran .ana i { background: var(--kas) }
 .oran b { font-weight: 400 }
-.oran .ana b { font-weight: 650 }
+.oran .ana b { font-weight: 600 }
 ol.adim { margin: 0; padding: 0; list-style: none; counter-reset: a; display: grid; gap: 12px }
 ol.adim li { counter-increment: a; display: grid; grid-template-columns: 34px 1fr; gap: 12px; max-width: 62ch }
-ol.adim li::before { content: counter(a); font: 800 16px/34px var(--baslik); height: 34px; text-align: center; border-radius: 17px; background: var(--vurgu2); color: var(--vurgu) }
+ol.adim li::before { content: counter(a); font: 700 16px/34px var(--baslik); height: 34px; text-align: center; border-radius: 17px; background: var(--vurgu2); color: var(--vurgu) }
 ol.adim li span { padding-top: 5px }
 .hata { display: grid; gap: 10px }
 .hata div { background: var(--yuz); border-radius: 20px; padding: 14px 16px }
-.hata b { display: block; font-weight: 650 }
+.hata b { display: block; font-weight: 600 }
 .not { border-radius: 20px; padding: 14px 16px; background: var(--uyari) }
 .ucl { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px }
 .ucl div { background: var(--yuz); border-radius: 20px; padding: 13px 15px; font-weight: 500 }
@@ -223,13 +242,13 @@ ol.adim li span { padding-top: 5px }
 /* welcome */
 .tanis { min-height: 100vh; min-height: 100dvh; margin-inline: calc(50% - 50vw); padding: calc(var(--su) + 34px) 16px calc(var(--sg) + 20px); background: radial-gradient(70% 12% at 50% 80%, rgb(255 255 255 / .2), transparent), radial-gradient(80% 55% at 50% 55%, var(--sah1), var(--sah2) 80%, var(--sah3) 130%); color: #fff; display: grid; grid-template-rows: auto 1fr auto; gap: 14px; justify-items: center }
 .tanis-ust { width: 100%; max-width: 760px }
-.tanis h1 { font-size: clamp(34px, 10vw, 76px); font-stretch: 125%; font-weight: 900; line-height: .96; letter-spacing: -.025em; color: #fff }
+.tanis h1 { font-size: clamp(34px, 10vw, 76px); font-stretch: 125%; font-weight: 700; line-height: .96; letter-spacing: -.025em; color: #fff }
 .tanis-ust p { margin: 14px 0 0; max-width: 34ch; font-size: 17px }
 .tanis-iki { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; width: 100%; max-width: 760px; align-items: end; min-height: 0 }
 .tanis-iki button { display: grid; justify-items: center; gap: 10px; min-height: 0; min-width: 0; border-radius: 27px }
 .tanis-iki img { width: 100%; height: min(50vh, 520px); object-fit: cover; object-position: 50% 100%; transition: transform .2s }
 .tanis-iki button:hover img { transform: translateY(-6px) }
-.tanis-iki span { background: var(--ana); color: var(--ana-yazi); font: 750 18px/54px var(--baslik); border-radius: 27px; width: 100%; max-width: 240px; text-align: center }
+.tanis-iki span { background: var(--ana); color: var(--ana-yazi); font: 700 18px/54px var(--baslik); border-radius: 27px; width: 100%; max-width: 240px; text-align: center }
 .tanis > .kck { text-align: center }
 /* big answer rows */
 .secenek { display: grid; gap: 10px }
@@ -257,7 +276,7 @@ ol.adim li span { padding-top: 5px }
 .hazirlar { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 12px; align-items: start }
 .hzr { background: var(--yuz); border-radius: 26px; padding: 18px; display: grid; gap: 10px }
 .hzr > div { display: grid; gap: 4px }
-.hazirdir { justify-self: start; background: var(--iyi2); color: var(--iyi); font-weight: 650; padding: 6px 14px; border-radius: 16px; font-size: 14px }
+.hazirdir { justify-self: start; background: var(--iyi2); color: var(--iyi); font-weight: 600; padding: 6px 14px; border-radius: 16px; font-size: 14px }
 .gunler { display: grid; gap: 12px }
 .gun { background: var(--yuz); border-radius: 26px; overflow: hidden }
 .gun summary { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 14px; padding: 16px; cursor: pointer; list-style: none; min-height: 84px }
@@ -265,16 +284,16 @@ ol.adim li span { padding-top: 5px }
 .gun summary > .ik { transition: transform .2s; color: var(--sol) }
 .gun[open] summary > .ik { transform: rotate(90deg) }
 .gun[open] summary .dizi { display: none }
-.gun-gun { width: 50px; height: 50px; border-radius: 17px; background: var(--lac); color: #fff; display: grid; place-items: center; font: 750 15px var(--baslik); flex: none }
+.gun-gun { width: 50px; height: 50px; border-radius: 17px; background: var(--lac); color: #fff; display: grid; place-items: center; font: 700 15px var(--baslik); flex: none }
 .gun.sira .gun-gun { background: var(--ana); color: var(--ana-yazi) }
 .gun-ad { flex: 1; min-width: 0; display: grid }
-.gun-ad b { font: 750 18px/1.2 var(--baslik) }
+.gun-ad b { font: 700 18px/1.2 var(--baslik) }
 .gun-ad small, .gun-h small, .sec small { font-size: 14px; color: var(--sol) }
 .gun summary .dizi { flex-basis: 100% }
 .gun ul { list-style: none; margin: 0; padding: 0 16px }
 .gun li { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; padding-block: 9px; border-top: 1px solid var(--cizgi) }
 .gun-h { flex: 1 1 130px; min-width: 0; display: grid }
-.gun-h b, .sec b { font-weight: 650 }
+.gun-h b, .sec b { font-weight: 600 }
 .gun-d { display: flex; gap: 6px; margin-left: auto }
 .gun-d .yuv, .gun-d .cip { background: var(--yuz2) }
 .gun .kumanda { padding: 10px 16px 16px }
@@ -296,15 +315,15 @@ ol.adim li span { padding-top: 5px }
 .hafta { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px }
 .hafta li { display: grid; justify-items: center; gap: 5px }
 .hafta small { font-size: 13px; color: var(--sol) }
-.hafta i { width: 40px; height: 40px; max-width: 100%; border-radius: 20px; display: grid; place-items: center; font: 650 15px var(--baslik); color: var(--sol) }
+.hafta i { width: 40px; height: 40px; max-width: 100%; border-radius: 20px; display: grid; place-items: center; font: 600 15px var(--baslik); color: var(--sol) }
 .hafta .plan i { box-shadow: inset 0 0 0 2px var(--vurgu); color: var(--vurgu) }
 .hafta .yap i { background: var(--iyi); color: var(--zemin) }
-.hafta .bg small { color: var(--yazi); font-weight: 750 }
+.hafta .bg small { color: var(--yazi); font-weight: 700 }
 .hafta .bg:not(.yap):not(.plan) i { background: var(--yuz2); color: var(--yazi) }
 .gun-sira { display: grid; gap: 0 }
 .gun-sira a { display: flex; align-items: center; gap: 14px; padding-block: 8px; text-decoration: none; border-bottom: 1px solid var(--cizgi) }
 .gun-sira a:last-child { border: 0 }
-.gun-sira b { flex: 1; min-width: 0; font-weight: 650 }
+.gun-sira b { flex: 1; min-width: 0; font-weight: 600 }
 .onr { border-radius: 20px; padding: 14px 16px; background: var(--yuz); display: block }
 .onr b { display: block; font: 700 16px/1.25 var(--baslik) }
 .onr.art { background: var(--iyi2) }
@@ -319,7 +338,7 @@ ol.adim li span { padding-top: 5px }
 .otr-cubuk i { height: 8px; border-radius: 4px; background: linear-gradient(90deg, var(--iyi) calc(var(--d) * 100%), var(--cizgi) 0) }
 .otr-cubuk [aria-current] i { height: 12px; border-radius: 6px; box-shadow: 0 0 0 2px var(--zemin), 0 0 0 4px var(--vurgu) }
 .sahne.alcak { height: min(27vh, 300px); min-height: 170px }
-.otr-sure { position: absolute; left: 12px; top: 12px; background: var(--yuz); border-radius: 16px; padding: 6px 12px; font-weight: 650 }
+.otr-sure { position: absolute; left: 12px; top: 12px; background: var(--yuz); border-radius: 16px; padding: 6px 12px; font-weight: 600 }
 .otr .hrk { gap: 14px }
 .otr-govde { display: grid; gap: 14px; align-content: start; min-width: 0 }
 .otr-set { display: grid; background: var(--yuz); border-radius: 22px; overflow: hidden }
@@ -329,7 +348,7 @@ ol.adim li span { padding-top: 5px }
 .otr-bas + .ost { border-top: 0 }
 .ost > b { font-weight: 700; color: inherit }
 .ost small { font-size: 13px }
-.ost .ost-d { color: var(--yazi); font-weight: 650 }
+.ost .ost-d { color: var(--yazi); font-weight: 600 }
 .ost i { width: 30px; height: 30px; border-radius: 15px; display: grid; place-items: center; box-shadow: inset 0 0 0 2px var(--cizgi); color: transparent }
 .ost i .ik { width: 18px; height: 18px; stroke-width: 3 }
 .ost.su { background: var(--vurgu2); color: var(--yazi) }
@@ -344,22 +363,22 @@ ol.adim li span { padding-top: 5px }
 .adimla > div { display: grid; grid-template-columns: 50px minmax(0, 1fr) 50px; align-items: center; background: var(--yuz2); border-radius: 22px }
 .adimla button { height: 60px; font: 600 28px/1 var(--baslik); text-align: center; color: var(--vurgu) }
 .adimla label { display: grid; justify-items: center; line-height: 1 }
-.adimla input { width: 100%; min-width: 0; border: 0; background: none; text-align: center; font: 850 27px/1 var(--baslik); height: 38px; padding: 0; outline: none; border-radius: 8px }
+.adimla input { width: 100%; min-width: 0; border: 0; background: none; text-align: center; font: 700 27px/1 var(--baslik); height: 38px; padding: 0; outline: none; border-radius: 8px }
 .adimla input:focus { background: var(--vurgu2) }
 .adimla label i { font-style: normal; font-size: 13px; color: var(--sol) }
 .kal { display: grid; gap: 8px; font-weight: 600; text-align: center }
 .kal div { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px }
-.kal button { height: 48px; border-radius: 18px; background: var(--yuz2); font: 650 18px var(--baslik); text-align: center }
+.kal button { height: 48px; border-radius: 18px; background: var(--yuz2); font: 600 18px var(--baslik); text-align: center }
 .kal button[aria-pressed="true"] { background: var(--lac); color: #fff }
 .dinlen { display: flex; align-items: center; gap: 14px }
-.dinlen b { font: 900 36px/1 var(--baslik); font-stretch: 118%; min-width: 2.8em }
+.dinlen b { font: 700 36px/1 var(--baslik); font-stretch: 118%; min-width: 2.8em }
 .dinlen-cubuk { flex: 1; height: 12px; border-radius: 6px; background: var(--yuz2); overflow: hidden }
 .dinlen-cubuk i { display: block; height: 100%; background: var(--ana) }
 .dinlen .cip { background: var(--yuz2) }
 /* progress */
 .kutular { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px }
 .kutular div { background: var(--yuz); border-radius: 22px; padding: 15px 14px; display: grid; gap: 4px; align-content: start }
-.kutular b { font: 900 30px/1 var(--baslik); font-stretch: 112% }
+.kutular b { font: 700 30px/1 var(--baslik); font-stretch: 112% }
 .kutular b small { font-size: 18px; font-weight: 600; color: var(--sol) }
 .kutular span { font-size: 14px; line-height: 1.3; color: var(--sol) }
 .iki2 { display: grid; gap: 22px }
@@ -393,7 +412,7 @@ th { font-weight: 600; color: var(--sol) }
 .tk-iz .bg { box-shadow: 0 0 0 2px var(--vurgu) }
 .kiloyaz { display: flex; gap: 8px; min-width: 0 }
 .kiloyaz label { flex: 1; min-width: 0; display: flex; align-items: center; background: var(--yuz); border-radius: 27px; padding-right: 16px; color: var(--sol) }
-.kiloyaz input { flex: 1; min-width: 0; border: 0; background: none; height: 54px; padding-left: 18px; font: 650 19px var(--baslik); color: var(--yazi); outline: none }
+.kiloyaz input { flex: 1; min-width: 0; border: 0; background: none; height: 54px; padding-left: 18px; font: 600 19px var(--baslik); color: var(--yazi); outline: none }
 .kiloyaz label:focus-within { outline: 3px solid var(--vurgu) }
 .kiloyaz i { font-style: normal }
 .kutu .kiloyaz label { background: var(--yuz2) }
@@ -405,7 +424,7 @@ th { font-weight: 600; color: var(--sol) }
 .kayitlar summary::-webkit-details-marker { display: none }
 .kayitlar summary > span:first-child { flex: 1; display: grid }
 .kayitlar small { font-size: 14px; color: var(--sol) }
-.kayitlar b { font-weight: 650 }
+.kayitlar b { font-weight: 600 }
 .kayitlar p { padding-block: 5px }
 .kayitlar .onr { background: var(--yuz2); padding: 10px 13px }
 .kayitlar .cip { background: var(--yuz2); margin-block: 10px 14px }
@@ -536,18 +555,361 @@ body.yalin .alt { display: none }
 }
 @media (max-height: 700px) and (max-width: 859px) { .sahne.alcak { height: 130px; min-height: 0 } .sahne.alcak .aci { display: none } .otr { gap: 8px; padding-bottom: 290px } .otr .hrk { gap: 10px } .otr-govde { gap: 10px } .tanis { padding-top: calc(var(--su) + 20px) } .tanis-iki img { height: 42vh } .sihir-soru img { height: 120px } .sihir-soru > div { padding-block: 14px } .otr-alt { gap: 10px; padding-top: 12px } .sahne.afisli { height: 62vh } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important } }
+/* ---- grafik */
+:root { --gr-1: #ff4d55; --gr-2: #ffb020; --gr-3: #2ec4b6; --gr-4: #a78bfa; --gr-5: #5aa9ff; --gr-6: #9ca3af; --gr-hedef: #d4d4d8; --gr-rekor: #ffd166; --gr-izgara: #27272a }
+:root[data-theme="light"] { --gr-1: #d61c2b; --gr-2: #b86e00; --gr-3: #0f8a7e; --gr-4: #7c5cd6; --gr-5: #2563eb; --gr-6: #71717a; --gr-hedef: #3f3f46; --gr-rekor: #c27c00; --gr-izgara: #e4e4e7 }
+.gc { min-width: 0 }
+.gc-ic { position: relative; min-width: 0 }
+.gc-ic svg { display: block; touch-action: pan-y; overflow: visible; max-width: 100% }
+.gc-et { font: 400 12px var(--metin); fill: var(--sol); font-variant-numeric: tabular-nums }
+.gc-halo { paint-order: stroke; stroke: var(--yuz); stroke-width: 3px; stroke-linejoin: round }
+.gc-son { font: 700 14px var(--baslik); fill: var(--yazi) }
+.gc-iz { stroke: var(--gr-izgara); stroke-width: 1; fill: none }
+.gc-ck { fill: none; stroke: var(--gr-1); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round }
+.gc-ck.soluk { opacity: .45 }
+.gc-ck.ma { stroke: var(--gr-2); opacity: 1 }
+.gc-hedef { fill: none; stroke: var(--gr-hedef); stroke-width: 1.5; stroke-dasharray: 5 4 }
+.gc-nk { fill: var(--gr-1); stroke: var(--yuz); stroke-width: 2 }
+.gc-nk.soluk { opacity: .55 }
+.gc-nk.rk { fill: var(--gr-rekor); stroke: var(--yazi); stroke-width: 1.5 }
+.gc-cb { fill: var(--r); stroke: var(--yuz); stroke-width: 1 }
+.gc-cb.kismi { opacity: .6 }
+.gc-hit { fill: transparent; cursor: crosshair }
+.gc-im path { stroke: var(--sol); stroke-width: 1; stroke-dasharray: 3 3 }
+.gc-im circle { fill: none; stroke: var(--yazi); stroke-width: 2 }
+.gc-ip { position: absolute; top: 0; background: var(--yazi); color: var(--zemin); border-radius: 12px; padding: 7px 11px; font-size: 14px; line-height: 1.3; pointer-events: none; z-index: 2 }
+.gc-ip b, .gc-ip span { display: block; white-space: nowrap }
+.gc-ipr { display: flex !important; align-items: center; gap: 6px }
+.gc-an { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0; font-size: 13px; color: var(--sol) }
+.gc-an span { display: inline-flex; align-items: center; gap: 6px }
+.gc-sw { display: inline-block; flex: none; width: 12px; height: 12px; border-radius: 3px; background: var(--r) }
+.gc-sw.cizgi { height: 3px; border-radius: 2px }
+.gc-sw.kesik { height: 0; border-top: 2px dashed var(--r); background: none; border-radius: 0 }
+.gc-sw.nokta { border-radius: 6px }
+.gc-tablo { margin-top: 4px }
+.gc-tablo > summary { min-height: 44px; display: flex; align-items: center; font-weight: 600; font-size: 14px; color: var(--vurgu); cursor: pointer }
+.gc-tablo .tablo-k { max-height: 280px; overflow: auto }
+.gc-tablo table { width: 100%; border-collapse: collapse; font-size: 14px }
+.gc-tablo th, .gc-tablo td { text-align: left; padding: 6px 10px 6px 0; border-bottom: 1px solid var(--gr-izgara); font-weight: 400 }
+.gc-tablo thead th { font-weight: 600; color: var(--sol) }
+.gc-bos { margin: 0; padding: 14px 0; color: var(--sol); font-size: 15px }
+.gc-cokl { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); gap: 14px }
+.gc-hucre { background: var(--yuz2); border-radius: 18px; padding: 12px 12px 4px; min-width: 0 }
+.gc-hucre .gc-halo { stroke: var(--yuz2) }
+.gc-hucre .gc-nk { stroke: var(--yuz2) }
+.gc-hb { display: grid; grid-template-columns: 1fr auto; gap: 0 8px }
+.gc-hb small { grid-column: 1 / -1; color: var(--sol); font-size: 13px }
+.gc-mikro path { fill: none; stroke: var(--gr-1); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round }
+.gc-mikro circle { fill: var(--gr-1) }
+.gc-mk { width: 76px; padding-block: 2px }
+.gc-trend { margin: 0; font-weight: 600 }
+.gc-ist { display: grid; grid-template-columns: 1fr 1fr; gap: 10px }
+.gc-ist div { background: var(--yuz); border-radius: 18px; padding: 12px 14px; display: grid; gap: 2px; align-content: start; min-width: 0 }
+.gc-ist span, .gc-ist small { font-size: 13px; color: var(--sol) }
+.gc-ist b { font: 700 20px/1.15 var(--baslik) }
+.gc-rek { list-style: none; margin: 0; padding: 0; display: grid; gap: 0 }
+.gc-rek li { display: grid; gap: 2px; padding: 10px 0; border-bottom: 1px solid var(--gr-izgara); font-size: 14px }
+.gc-rek li > span { color: var(--sol) }
+.gc-rek li > span b { color: var(--yazi) }
+.hf-kart { gap: 8px }
+.hf-sat { display: grid; grid-template-columns: 1fr auto; gap: 0 10px; align-items: baseline; padding: 8px 0; border-bottom: 1px solid var(--gr-izgara) }
+.hf-sat span { grid-row: 1; font-weight: 600 }
+.hf-sat b { grid-row: 1; grid-column: 2; font: 700 24px/1.1 var(--baslik) }
+.hf-sat small { grid-column: 1 / -1; color: var(--sol); font-size: 13px }
+.gc-kutu { padding: 12px 10px 8px }
+/* ---- hesap */
+.hs-form { gap: 14px }
+.hs-alan { display: grid; gap: 6px }
+.hs-alan > label { font-weight: 600; font-size: 15px }
+.hs-alan input { width: 100%; min-width: 0; min-height: 52px; border: 1.5px solid var(--cizgi); border-radius: 18px; background: var(--yuz); padding-inline: 16px; font-size: 17px; color: var(--yazi) }
+.hs-alan input:focus-visible { outline: 3px solid var(--vurgu); outline-offset: 1px }
+.hs-sifre { display: flex; gap: 8px; align-items: center }
+.hs-sifre input { flex: 1 }
+.hs-goz { flex: none; min-width: 78px; min-height: 52px; padding-inline: 14px; border-radius: 18px; background: var(--yuz2); font-weight: 600; text-align: center }
+.hs-hata { background: var(--uyari); border-radius: 16px; padding: 10px 14px; font-weight: 600 }
+.hs-davet { display: block; padding-block: 11px; font-size: 15px; line-height: 22px; color: var(--sol); text-decoration: none }
+.hs-davet b { color: var(--vurgu); font-weight: 700 }
+.tanis .hs-davet { color: rgb(255 255 255 / .88); text-align: center }
+.tanis .hs-davet b { color: #fff; text-decoration: underline }
+.hs-adres { overflow-wrap: anywhere }
+.hs-bag { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; font-weight: 600; color: var(--vurgu); text-decoration: none }
+.hesap .bolum { position: static }
+.hs-kirmizi { background: var(--kas); color: var(--zemin) }
+/* ---- calm: the phone's type scale, flat surfaces, one meaning per colour */
+body { font-size: 17px; line-height: 1.42; letter-spacing: -.01em }
+h1, h2, h3 { font-stretch: 100% }
+h1 { font-size: 34px; font-weight: 700; letter-spacing: -.025em; line-height: 1.1 }
+h2 { font-size: 22px; font-weight: 700; letter-spacing: -.015em }
+h3 { font-size: 17px; font-weight: 600 }
+.kutular b, .say b, .ad { font-stretch: 100% }
+.ad { font-weight: 700; font-size: 17px }
+.kutu, .gun, .onr, .sec, .kayitlar details, .kutular div, .cip, .yuv { box-shadow: none }
+/* the thing to press: one flat accent, a rounded rectangle */
+.dug { background: var(--ana); color: var(--ana-yazi); box-shadow: none; border-radius: 14px; font-weight: 600; letter-spacing: -.01em }
+.dug.ikn { background: var(--yuz2); color: var(--yazi); box-shadow: none }
+/* a segmented control: the chosen part a raised tile on a grey track */
+.ikili { background: var(--yuz2); box-shadow: none; border-radius: 12px; padding: 2px }
+.ikili button { border-radius: 10px; font-weight: 500 }
+.ikili button[aria-pressed="true"], .ikili button[aria-selected="true"] { background: var(--ikili-sec); color: var(--yazi); font-weight: 600; box-shadow: 0 1px 3px var(--golge), 0 0 0 .5px rgb(0 0 0 / .04) }
+.cip[aria-pressed="true"], .ince .cip[aria-pressed="true"], .kal button[aria-pressed="true"], .ty-chips .cip[aria-pressed="true"], .tempo span.var { background: var(--yazi); color: var(--zemin); box-shadow: none }
+#kaslar .cip[aria-pressed="true"], .ty-chips .ty-kas[data-d="1"] { background: var(--ana); color: var(--ana-yazi) }
+.ty-chips .ty-kas[data-d="0.5"] { box-shadow: inset 0 0 0 2.5px var(--ana) }
+/* two radii: 16 for surfaces, 12-14 for controls; circles and chips stay round */
+:is(.kutu, .gun, .hzr, .ty-gun, .ben-iki button, .kart, .kart-r, .grafik, .kayitlar details, .sec, .onr, .not, .hata div, .ucl div, .ornek, .kutular div, .otr-set, .adimla > div, .bsl-o, .sihir-soru, .bsl-kam) { border-radius: 16px }
+:is(.dug, .siradaki .dug, .tanis-iki button, .tanis-iki span) { border-radius: 14px }
+:is(.ara, .bsl-satir input, .kiloyaz label, textarea, .sec-kutu select) { border-radius: 12px }
+/* a control on a white card is grey, so it still reads as a control */
+.kutu :is(.cip, .yuv, .bsl-mik):not([aria-pressed="true"]) { background: var(--yuz2) }
+/* the tab bar: along the bottom edge on a phone, translucent, a hairline on top; the chosen tab in the accent.
+   A workout under way shows a strip over it to go back to. */
+@media (max-width: 859px) {
+  :root { --alt: 50px }
+  body { padding-bottom: calc(var(--alt) + var(--sg) + 24px) }
+  .sekme { inset: auto 0 0; padding: 0; background: color-mix(in srgb, var(--yuz) 84%, transparent); -webkit-backdrop-filter: blur(20px) saturate(1.8); backdrop-filter: blur(20px) saturate(1.8); box-shadow: inset 0 .5px 0 var(--ayrac); pointer-events: auto }
+  .sekme div { height: var(--alt); max-width: 560px; margin: 0 auto calc(var(--sg) + 2px); padding: 0 4px; background: none; border-radius: 0; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none }
+  .sekme a { height: 50px; gap: 1px; font-size: 10.5px; font-weight: 500; letter-spacing: 0; color: var(--lac-sol); border-radius: 0 }
+  .sekme .ik { width: 25px; height: 25px; stroke-width: 1.8 }
+  .sekme a[aria-current] { color: var(--vurgu) }
+  .sekme a[aria-current] .ik { stroke-width: 2.3 }
+}
+.suren { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; padding: 0 max(16px, env(safe-area-inset-right, 0px)) 0 max(16px, env(safe-area-inset-left, 0px)); text-decoration: none; font-size: 15px; box-shadow: inset 0 -.5px 0 var(--ayrac) }
+.suren span { color: var(--sol) }
+.suren b { color: var(--vurgu); font-weight: 600 }
+.suren[hidden] { display: none }
+@media (min-width: 860px) {
+  .sekme a { color: var(--sol) }
+  .sekme a[aria-current] { background: var(--yazi); color: var(--zemin) }
+  .suren { position: fixed; inset: auto 16px 16px auto; z-index: 8; border-radius: 14px; background: var(--yuz); box-shadow: 0 4px 20px var(--golge); padding-inline: 18px }
+}
+/* the stage: a soft studio, light in light, a dark room in dark */
+.sahne { background: radial-gradient(60% 12% at 50% 88%, rgb(0 0 0 / .1), transparent), radial-gradient(70% 58% at 50% 40%, var(--sah1), var(--sah2) 72%, var(--sah3) 125%) }
+.kart-r { background: radial-gradient(70% 60% at 50% 45%, var(--sah1), var(--sah2) 75%, var(--sah3) 125%); box-shadow: none }
+.yuzum { box-shadow: 0 0 0 .5px var(--ayrac), 0 1px 4px var(--golge) }
+.afis { color: var(--sah-yazi) }
+.afis small { color: var(--sah-sol); text-transform: none; letter-spacing: 0; font-size: 15px; font-weight: 600 }
+.afis h1 { font-family: var(--metin); font-stretch: 100%; font-weight: 700; font-size: clamp(32px, 9vw, 44px); line-height: 1.04; letter-spacing: -.03em }
+body:has(#ekran > .dolu) .ad { color: var(--sah-yazi) }
+.gun-gun { background: var(--yuz2); color: var(--yazi) }
+.gun.sira .gun-gun { background: var(--ana); color: var(--ana-yazi) }
+.hafta .plan i { box-shadow: inset 0 0 0 2px var(--ana); color: var(--yazi) }
+.takvim2 .plan em { color: var(--vurgu) }
+.tk-iz .bg { box-shadow: 0 0 0 2px var(--ana) }
+.not { background: var(--uyari); box-shadow: none }
+.ornek { box-shadow: inset 0 0 0 1px var(--cizgi) }
+.kart-on, .otr-alt { box-shadow: 0 -2px 20px var(--golge) }
+:focus-visible { outline-color: var(--vurgu) }
+.tabaka::backdrop { background: rgb(0 0 0 / .4) }
+.tabaka { box-shadow: none }
+.etk b { box-shadow: 0 2px 10px rgb(0 0 0 / .3) }
+.etk:not(.yar) b { box-shadow: inset 3px 0 0 var(--kas), 0 2px 10px rgb(0 0 0 / .3) }
+.etk.yar b { box-shadow: inset 3px 0 0 #f07a12, 0 2px 10px rgb(0 0 0 / .3) }
+.etk i { background: var(--kas) }
+/* the all-moves table on a phone: name, last, change and the line */
+@media (max-width: 560px) { .hep-t :is(th, td):is(:nth-child(2), :nth-child(4)) { display: none } .hep-t td:first-child { min-width: 9ch } }
+/* ---- beslenme: what was eaten, the day against the target, the target sheet, the card on Bugün, Gelişim > Vücut.
+   Over the target stays the same colour: it is not a warning. */
+.bsl-bas { display: flex; align-items: center; justify-content: space-between; gap: 12px }
+.bsl-iki { display: grid; gap: 22px; min-width: 0 }
+.bsl-sol, .bsl-sag { gap: 18px }
+.bsl-gun { display: grid; grid-template-columns: 44px 1fr 44px; align-items: center; gap: 8px; text-align: center }
+.bsl-gun b { font: 700 18px/1.2 var(--baslik); min-width: 0; overflow-wrap: anywhere }
+.bsl-gun .yuv:disabled { opacity: .3 }
+.bsl-ozet { gap: 12px }
+.bsl-ozet-ic { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 18px; align-items: center }
+.bsl-halka-k { position: relative; width: 118px; height: 118px }
+.bsl-halka { display: block; width: 118px; height: 118px }
+.bsl-halka circle { fill: none; stroke-width: 12 }
+.bsl-halka .iz { stroke: var(--yuz2) }
+.bsl-halka .dolu { stroke: var(--iyi); stroke-linecap: round }
+.bsl-halka-y { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; line-height: 1.1 }
+.bsl-halka-y b { font: 700 24px/1.05 var(--baslik); font-stretch: 112% }
+.bsl-halka-y small { font-size: 12px; color: var(--sol) }
+.bsl-maklar { display: grid; gap: 10px; min-width: 0 }
+.bsl-mak { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 8px; align-items: baseline; font-size: 14px }
+.bsl-mak > span:first-child { font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis }
+.bsl-mak b { font-weight: 600; font-size: 14px; white-space: nowrap }
+.bsl-ray { grid-column: 1 / -1; display: block; height: 8px; border-radius: 4px; background: var(--yuz2); overflow: hidden }
+.bsl-ray i { display: block; height: 100%; border-radius: 4px; background: var(--r, var(--iyi)) }
+.bsl-ray.buyuk { height: 10px; border-radius: 5px }
+.bsl-mak.p { --r: var(--gr-3) }
+.bsl-mak.c { --r: var(--gr-2) }
+.bsl-mak.y { --r: var(--gr-4) }
+/* the input and what it read */
+.bsl-gir { display: grid; gap: 8px; min-width: 0 }
+.bsl-et { font: 700 20px/1.1 var(--baslik); font-stretch: 108% }
+.bsl-satir { display: flex; gap: 8px; min-width: 0 }
+.bsl-satir input { flex: 1; min-width: 0; min-height: 54px; border: 1.5px solid var(--cizgi); border-radius: 27px; background: var(--yuz); padding-inline: 18px; font-size: 17px; color: var(--yazi) }
+.bsl-satir input::placeholder { color: var(--sol); opacity: 1 }
+.bsl-satir input:focus-visible { outline: 3px solid var(--vurgu); outline-offset: 1px }
+.bsl-satir .dug { flex: none; padding-inline: 20px }
+.kutu .bsl-satir input { background: var(--yuz2) }
+.bsl-iki-dug { display: flex; gap: 8px; flex-wrap: wrap }
+.bsl-iki-dug .dug { flex: 1 }
+.bsl-olcum { display: grid; gap: 8px }
+.bsl-iki-dug { display: flex; gap: 8px; flex-wrap: wrap }
+.bsl-iki-dug .dug { flex: 1 }
+.bsl-olcum { display: grid; gap: 8px }
+.bsl-satir .bsl-mik { flex: none; width: 54px; height: 54px; min-width: 54px; border-radius: 27px }
+.bsl-mik[aria-pressed="true"] { background: var(--ana); color: #fff; box-shadow: 0 0 0 0 color-mix(in srgb, var(--ana) 60%, transparent); animation: dinle 1.2s ease-out infinite }
+@keyframes dinle { to { box-shadow: 0 0 0 14px transparent } }
+@media (prefers-reduced-motion: reduce) { .bsl-mik[aria-pressed="true"] { animation: none } }
+.bsl-ip { font-size: 13px }
+.bsl-gir.kucuk .bsl-ip { display: none }
+.bsl-on { display: grid; gap: 10px }
+.bsl-on:empty { display: none }
+.bsl-onl { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px }
+.bsl-o { background: var(--yuz); border-radius: 20px; padding: 10px 10px 10px 14px; display: grid; gap: 6px; box-shadow: inset 0 0 0 1px var(--cizgi) }
+.kutu .bsl-o { background: var(--yuz2) }
+.bsl-o.yok { box-shadow: inset 0 0 0 1.5px var(--gr-2) }
+.bsl-o1 { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; min-width: 0 }
+.bsl-o1 b { font-weight: 700; min-width: 0; overflow-wrap: anywhere }
+.bsl-o1 span { flex: none; font-weight: 600; font-size: 15px }
+.bsl-o2 { display: flex; align-items: center; gap: 6px; min-width: 0 }
+.bsl-o2 > .say { flex: 1; min-width: 0; text-align: center; font-weight: 600; font-size: 15px; line-height: 1.2 }
+.bsl-o2 > .say small { display: block; font-weight: 400; font-size: 12px; color: var(--sol) }
+.bsl-o2 .yuv { background: var(--yuz2); font-size: 22px }
+.kutu .bsl-o2 .yuv { background: var(--yuz) }
+.bsl-o2 .bsl-x { margin-left: 6px; background: none; box-shadow: none; color: var(--sol) }
+.bsl-o2 .cip { flex: 1 1 auto; min-width: 0; white-space: normal; line-height: 1.2; padding-block: 6px }
+.bsl-o.yok .bsl-o2 .bsl-x { flex: none }
+.bsl-aday { display: flex; flex-wrap: wrap; gap: 6px }
+.bsl-aday .cip { white-space: normal; line-height: 1.2; padding-block: 6px; text-align: left }
+.bsl-ogun-sec button { padding-inline: 4px; font-size: 14px; min-width: 0 }
+.bsl-on-top { margin: 0 }
+.bsl-durum { font-size: 14px; color: var(--sol); min-height: 0 }
+.bsl-durum:empty { display: none }
+.bsl-geri-al { min-height: 44px; padding-inline: 10px; font-weight: 700; color: var(--vurgu); text-decoration: underline; text-underline-offset: 3px }
+/* quick add */
+.bsl-sik { gap: 8px }
+.bsl-sik h2 { font-size: 17px }
+.bsl-cip .cip small { font-weight: 400; font-size: 13px; color: var(--sol); margin-left: 4px }
+/* the meals */
+.bsl-ogun { gap: 6px; padding-block: 14px 8px }
+.bsl-ogun h2 { font-size: 18px }
+.bsl-l { list-style: none; margin: 0; padding: 0 }
+.bsl-l li { display: grid; grid-template-columns: minmax(0, 1fr) auto 44px; align-items: center; gap: 8px; border-top: 1px solid var(--cizgi) }
+.bsl-e { min-height: 56px; display: grid; align-content: center; gap: 2px; padding-block: 6px; min-width: 0; width: 100% }
+.bsl-e b { font-weight: 600; overflow-wrap: anywhere; line-height: 1.25 }
+.bsl-e small { font-size: 13px }
+.bsl-k { font-weight: 600; white-space: nowrap }
+.bsl-k small { font-weight: 400; font-size: 13px; color: var(--sol) }
+.bsl-sil { background: none; box-shadow: none; color: var(--sol) }
+.bsl-sil .ik { width: 20px; height: 20px; stroke-width: 2 }
+/* the sheets: own food, an entry, the target */
+.bsl-form { gap: 14px }
+.bsl-alan { display: grid; gap: 6px; min-width: 0 }
+.bsl-alan > label { font-weight: 600; font-size: 15px }
+.bsl-alan input, .bsl-birimli { width: 100%; min-width: 0; min-height: 52px; border: 1.5px solid var(--cizgi); border-radius: 18px; background: var(--yuz); padding-inline: 14px; font-size: 17px; color: var(--yazi) }
+.bsl-birimli { display: flex; align-items: center; gap: 6px; padding-inline: 0 14px }
+.bsl-birimli input { border: 0; background: none; min-height: 48px; padding-inline: 14px 0; outline: none }
+.bsl-birimli:focus-within, .bsl-alan > input:focus-visible { outline: 3px solid var(--vurgu); outline-offset: 1px }
+.bsl-birimli i { font-style: normal; color: var(--sol); font-size: 15px }
+.bsl-alan input[aria-invalid="true"], .bsl-birimli:has([aria-invalid="true"]) { border-color: var(--gr-2) }
+.bsl-uc { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px }
+.bsl-iki-alan { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px }
+.bsl-fs { border: 0; margin: 0; padding: 0; display: grid; gap: 8px; min-width: 0 }
+.bsl-fs legend { font-weight: 600; font-size: 15px; padding: 0; margin-bottom: 8px }
+.bsl-fs .ikili button { padding-inline: 4px; font-size: 15px; min-width: 0; white-space: normal; line-height: 1.15 }
+.bsl-akt { gap: 8px }
+.bsl-akt > * { min-height: 60px; padding: 10px 14px; text-align: left }
+.bsl-akt b { font-size: 16px }
+.bsl-acik { gap: 10px }
+.bsl-acik-l { margin: 0; display: grid; gap: 10px }
+.bsl-acik-l div { display: grid; grid-template-columns: minmax(0, 8.5em) minmax(0, 1fr); gap: 2px 12px }
+.bsl-acik-l dt { font-weight: 600; font-size: 14px }
+.bsl-acik-l dd { margin: 0; font-size: 14px; color: var(--sol); line-height: 1.4 }
+.bsl-acik-l dd b { display: block; color: var(--yazi); font: 700 17px/1.25 var(--baslik) }
+.bsl-hata { background: var(--uyari); border-radius: 16px; padding: 10px 14px; font-weight: 600 }
+.bsl-duz { gap: 14px }
+.bsl-adim { display: grid; grid-template-columns: 52px 1fr 52px; align-items: center; gap: 10px; text-align: center }
+.bsl-adim .yuv { width: 52px; height: 52px; border-radius: 26px; font-size: 26px }
+.bsl-adim b { font: 700 24px/1.2 var(--baslik) }
+.bsl-birimler { margin-inline: 0; padding-inline: 0; flex-wrap: wrap; overflow: visible }
+.bsl-duz h3 { margin-top: 4px }
+/* water on the day's card */
+.bsl-su { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px 12px; border-top: 1px solid var(--cizgi); padding-top: 12px }
+.bsl-su-y { display: flex; align-items: baseline; gap: 6px; min-width: 0; flex-wrap: wrap }
+.bsl-su-y span { font-weight: 600 }
+.bsl-su-y b { font: 700 18px/1.2 var(--baslik); white-space: nowrap }
+.bsl-su-y small { font-size: 13px; white-space: nowrap }
+.bsl-su-d { display: flex; align-items: center; gap: 8px }
+.bsl-su-d .yuv, .bsl-su-d .cip { background: var(--yuz2) }
+.bsl-su .bsl-ray { height: 6px; --r: var(--gr-5) }
+/* a meal again, saved meals, the barcode */
+.bsl-og-dug { display: flex; flex-wrap: wrap; gap: 8px; border-top: 1px solid var(--cizgi); padding-top: 10px; margin-bottom: 6px }
+.bsl-og-dug .cip { background: var(--yuz2); font-size: 14px; padding-inline: 14px }
+.bsl-dunku { padding-block: 14px; gap: 10px; background: none; box-shadow: inset 0 0 0 1.5px var(--cizgi) }
+.bsl-dunku .dug { font-size: 16px; min-height: 50px; padding-inline: 14px; white-space: normal }
+.bsl-oglr .satir h2 { margin: 0 }
+.bsl-arac { display: flex; align-items: center; gap: 10px; min-width: 0 }
+.bsl-arac .bsl-ip { flex: 1; min-width: 0; margin: 0 }
+.bsl-bk-ac { display: inline-flex; align-items: center; gap: 6px; padding-inline: 12px 14px }
+.bsl-bk-ac .ik { width: 20px; height: 20px }
+.bsl-alan-et { font-weight: 600; font-size: 15px }
+.bsl-kam { position: relative; border-radius: 22px; overflow: hidden; background: #000; aspect-ratio: 4 / 3; max-height: 42vh; width: 100% }
+.bsl-kam video { display: block; width: 100%; height: 100%; object-fit: cover }
+.bsl-kam-c { position: absolute; inset: 28% 10%; border: 3px solid rgb(255 255 255 / .85); border-radius: 14px; box-shadow: 0 0 0 999px rgb(0 0 0 / .25) }
+.bsl-bk .bsl-iki-dug .dug { font-size: 15px; padding-inline: 14px; white-space: normal }
+.bsl-ogl-l { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px }
+.bsl-ogl-l li { display: grid; gap: 4px }
+.bsl-ogl-s { display: flex; align-items: center; gap: 6px }
+.bsl-ogl-s input { flex: 1; min-width: 0; min-height: 50px; border: 1.5px solid var(--cizgi); border-radius: 18px; background: var(--yuz); padding-inline: 14px; font-size: 17px; color: var(--yazi) }
+.bsl-ogl-s input:focus-visible { outline: 3px solid var(--vurgu); outline-offset: 1px }
+.bsl-ogl-l .kck { margin: 0 4px }
+/* the card on Bugün */
+.bsl-kart { gap: 10px }
+.bsl-kisa { font-size: 16px }
+.bsl-kisa b { font: 700 22px/1.1 var(--baslik) }
+/* Gelişim: five sections in one row, each as wide as its name */
+body[data-ekran="gelisim"] .bolum button { flex: 1 1 auto; padding-inline: 6px; font-size: 14px }
+.vucut-geri { justify-self: start }
+.vucut-bag p b { color: var(--yazi) }
+.vucut-bsl h3 { font-size: 15px; color: var(--sol); font-weight: 600 }
+.vucut-bsl-iki { display: grid; gap: 18px; min-width: 0 }
+@media (max-width: 380px) {
+  .bsl-ozet-ic { grid-template-columns: 1fr; justify-items: center }
+  .bsl-maklar { width: 100% }
+  .bsl-uc { grid-template-columns: 1fr 1fr }
+  .bsl-acik-l div { grid-template-columns: 1fr }
+}
+@media (min-width: 860px) {
+  .bsl-iki { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 44px; align-items: start }
+  .bsl-cip { flex-wrap: wrap }
+  body[data-ekran="gelisim"] .bolum { max-width: 640px }
+  .vucut-bsl-iki { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 32px }
+}
+/* ---- canlı rekor */
+.rekor { margin: 0 0 8px; padding: 10px 14px; border-radius: 12px; background: var(--ana); color: var(--ana-yazi); font-weight: 700; text-align: center; animation: rekor-gir .3s ease-out }
+@keyframes rekor-gir { from { transform: translateY(-6px); opacity: 0 } to { transform: none; opacity: 1 } }
+@media (prefers-reduced-motion: reduce) { .rekor { animation: none } }
+/* ---- takvim elle: a day is a button; a day changed by hand has a dot */
+.hafta .tk-g { position: relative; overflow: hidden; display: grid; justify-items: center; gap: 5px; width: 100%; min-width: 0; min-height: 44px; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; border-radius: 14px }
+.hafta .tk-g:focus-visible { outline: 3px solid var(--vurgu); outline-offset: 2px }
+.hafta .el i { position: relative }
+.hafta .el i::after { content: ""; position: absolute; top: 1px; right: 1px; width: 9px; height: 9px; border-radius: 5px; background: var(--ana); box-shadow: 0 0 0 2px var(--yuz) }
+.tk-sec > * { min-height: 60px }
+/* ---- the amount typed in an entry, or its kcal */
+.bsl-m { display: flex; align-items: center; justify-content: center; gap: 8px; min-width: 0 }
+.bsl-m input { width: 6ch; min-width: 0; min-height: 52px; text-align: center; font: 700 24px/1 var(--baslik); border: 1.5px solid var(--cizgi); border-radius: 16px; background: var(--yuz); color: var(--yazi); padding: 0 6px }
+.bsl-m input:focus-visible { outline: 3px solid var(--vurgu); outline-offset: 1px }
+.bsl-m span { color: var(--sol); font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.bsl-kk .bsl-birimli { max-width: 220px }
 </style>
+<script>try{var t=localStorage.getItem('kd-tema');if(t==='acik'||t==='koyu')document.documentElement.dataset.theme=t==='acik'?'light':'dark'}catch(e){}</script>
 <header class="bas"><div class="gen">
   <a class="ad" href="#bugun">Kas Defteri</a>
-  <button class="yuzum" id="ben" aria-label="Profil ve ayarlar"><img alt="" width="86" height="86"></button>
+  <button class="yuzum" id="ben" aria-label="Profil ve ayarlar" data-t-aria><img alt="" width="86" height="86"></button>
 </div></header>
-<nav class="sekme" aria-label="Bölümler"><div>
-  <a href="#bugun"><svg class="ik" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9h-5.500v-6h-5v6H4z"/></svg>Bugün</a>
-  <a href="#ogren"><svg class="ik" viewBox="0 0 24 24"><path d="M2 12h20M6 7v10M9 9v6M18 7v10M15 9v6"/></svg>Hareketler</a>
-  <a href="#antrenman" class="orta" id="orta"><svg class="ik" viewBox="0 0 24 24"><path d="M7 4.500v15l12-7.500z"/></svg><span>Başla</span></a>
-  <a href="#program"><svg class="ik" viewBox="0 0 24 24"><path d="M5 4.500h14V20H5zM9 2.500v4M15 2.500v4M8.500 11h7M8.500 15h4.500"/></svg>Program</a>
-  <a href="#gelisim"><svg class="ik" viewBox="0 0 24 24"><path d="M4 19h16M6 15l4-5 4 3 5-7"/></svg>Gelişim</a>
-</div></nav>
+<nav class="sekme" aria-label="Bölümler" data-t-aria>
+  <a class="suren" id="suren" href="#antrenman" hidden><span data-t>Antrenman sürüyor</span><b data-t>Devam et</b></a>
+  <div>
+  <a href="#bugun" data-t><svg class="ik" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9h-5.500v-6h-5v6H4z"/></svg>Bugün</a>
+  <a href="#program" data-t><svg class="ik" viewBox="0 0 24 24"><path d="M5 4.500h14V20H5zM9 2.500v4M15 2.500v4M8.500 11h7M8.500 15h4.500"/></svg>Program</a>
+  <a href="#beslenme" data-t><svg class="ik" viewBox="0 0 24 24"><path d="M7 3v6.500a3 3 0 0 0 6 0V3M10 3v18M18 3c-2.500 2-2.500 8 0 10v8"/></svg>Beslenme</a>
+  <a href="#gelisim" data-t><svg class="ik" viewBox="0 0 24 24"><path d="M4 19h16M6 15l4-5 4 3 5-7"/></svg>Gelişim</a>
+  <a href="#ogren" data-t><svg class="ik" viewBox="0 0 24 24"><path d="M2 12h20M6 7v10M9 9v6M18 7v10M15 9v6"/></svg>Hareketler</a>
+  </div>
+</nav>
 <main class="gen" id="ekran"></main>
-<footer class="gen alt"><div><a href="#gizlilik">Gizlilik</a><a href="#hakkinda">Hakkında</a><button data-gorus>Görüş yaz</button><span>Deneme sürümü</span></div></footer>
+<footer class="gen alt"><div><a href="#gizlilik" data-t>Gizlilik</a><a href="#hakkinda" data-t>Hakkında</a><button data-gorus data-t>Görüş yaz</button><span data-t>Deneme sürümü</span></div></footer>
 <script type="module" src="js/app.js"></script>

@@ -2,6 +2,7 @@
    A session: { t: ms, ad, not, har: [{ h, set: [{ kg, t, kal }] }] }  (t reps, kal = reps left, may be null) */
 import { HAREKETLER as H, GRUP, KAS } from './veri.js';
 import { ALT, hedefSet, kat, grupDe } from './program.js';
+import { t, DIL, sayi as sy } from './dil.js';
 
 export const GUN = 86400000;
 export const sayi = (x) => {
@@ -54,7 +55,7 @@ export function toparlanma(gecmis, simdi) {
     const y = ust(k, g);
     let saat = 0;
     if (y >= 0.2) for (saat = 2; saat < 72 && ust(yorgunluk(gecmis, simdi + saat * SAAT), g) >= 0.2; saat += 2);
-    return { g, ad: GRUP[g].ad, dinc: Math.round((1 - y) * 100), saat };
+    return { g, ad: t(GRUP[g].ad), dinc: Math.round((1 - y) * 100), saat };
   });
 }
 
@@ -86,6 +87,15 @@ export function cizgi(gecmis, id) {
   return l;
 }
 
+/* does one finished set beat every earlier session's best of that move? (same rule as the workout's end) */
+export function setRekorMu(gecmis, id, set) {
+  const l = cizgi(gecmis, id);
+  if (!l.length) return false;
+  const [p] = cizgi([{ t: 0, har: [{ h: id, set: [set] }] }], id);
+  if (!p) return false;
+  return p.v > Math.max(...l.map((q) => q.v)) * 1.001 && p.kgli === l[l.length - 1].kgli;
+}
+
 const ADIM = { bar: 2.5, dambil: 1, makine: 5, kablo: 2.5, vucut: 0 };
 const YUV = (x) => String(Math.round(x * 10) / 10).replace('.', ',');
 /* what to load next time: double progression inside the rep range */
@@ -97,10 +107,10 @@ export function sonraki(gecmis, x) {
   const kg = Math.max(...s.map((y) => sayi(y.kg)));
   const hepUst = s.length >= Math.min(2, x.set) && s.every((y) => sayi(y.t) >= x.t[1]);
   const altta = s.filter((y) => sayi(y.t) < x.t[0]).length;
-  if (!kg) return hepUst ? { kg: '', neden: `Geçen sefer hepsi ${x.t[1]} oldu. Bu kez birer tekrar artır ya da zor halini dene.` } : { kg: '', neden: 'Aynı devam, her sete bir tekrar eklemeyi dene.' };
-  if (hepUst) return { kg: YUV(kg + (ADIM[h.alet] || 2.5)), yon: 1, neden: `Geçen sefer bütün setler ${x.t[1]} tekrara ulaştı, kiloyu artır.` };
-  if (altta >= 2) return { kg: YUV(Math.max(kg * 0.9, kg - 5)), yon: -1, neden: `İki set ${x.t[0]} tekrarın altında kaldı, kiloyu biraz düşür.` };
-  return { kg: YUV(kg), yon: 0, neden: 'Kilo aynı. Hedef, her sete bir tekrar eklemek.' };
+  if (!kg) return hepUst ? { kg: '', neden: t('Geçen sefer hepsi {n} oldu. Bu kez birer tekrar artır ya da zor halini dene.', { n: x.t[1] }) } : { kg: '', neden: t('Aynı devam, her sete bir tekrar eklemeyi dene.') };
+  if (hepUst) return { kg: YUV(kg + (ADIM[h.alet] || 2.5)), yon: 1, neden: t('Geçen sefer bütün setler {n} tekrara ulaştı, kiloyu artır.', { n: x.t[1] }) };
+  if (altta >= 2) return { kg: YUV(Math.max(kg * 0.9, kg - 5)), yon: -1, neden: t('İki set {n} tekrarın altında kaldı, kiloyu biraz düşür.', { n: x.t[0] }) };
+  return { kg: YUV(kg), yon: 0, neden: t('Kilo aynı. Hedef, her sete bir tekrar eklemek.') };
 }
 
 /* weeks in a row with at least one session, counted back from now */
@@ -129,7 +139,7 @@ export function oneriler(gecmis, prog, simdi) {
   if (!gecmis.length) return o;
   const son = Math.max(...gecmis.map((x) => x.t));
   const ara = Math.floor((simdi - son) / GUN);
-  if (ara >= 14) o.push({ tip: 'ara', ad: `${ara} gün ara verdin`, metin: 'İlk antrenmanda kiloları yüzde 10 düşür, setleri üçte bir azalt. Bir hafta içinde eski yerine gelirsin.' });
+  if (ara >= 14) o.push({ tip: 'ara', ad: t('{n} gün ara verdin', { n: ara }), metin: t('İlk antrenmanda kiloları yüzde 10 düşür, setleri üçte bir azalt. Bir hafta içinde eski yerine gelirsin.') });
   const ids = [...new Set(gecmis.flatMap((x) => x.har.map((y) => y.h)))];
   const hep = ids.map((id) => ({ id, l: cizgi(gecmis, id) }));
   const art = hep
@@ -138,7 +148,7 @@ export function oneriler(gecmis, prog, simdi) {
     .sort((a, b) => b.p - a.p);
   for (const { id, l } of hep)
     if (plato(l)) {
-      o.push({ tip: 'plato', id, ad: `${H[id].ad} yerinde sayıyor`, metin: l[0].kgli ? 'Son 3 antrenmanda ilerlemedi. Kiloyu yüzde 10 düşür, temiz tekrarla yeniden çık. Uykun ve yemeğin yerindeyse haftaya bir set ekle.' : 'Son 3 antrenmanda tekrar artmadı. Hareketin biraz zor halini dene ya da bir set ekle.' });
+      o.push({ tip: 'plato', id, ad: t('{ad} yerinde sayıyor', { ad: t(H[id].ad) }), metin: l[0].kgli ? t('Son 3 antrenmanda ilerlemedi. Kiloyu yüzde 10 düşür, temiz tekrarla yeniden çık. Uykun ve yemeğin yerindeyse haftaya bir set ekle.') : t('Son 3 antrenmanda tekrar artmadı. Hareketin biraz zor halini dene ya da bir set ekle.') });
       break;
     }
   const alt = prog?.a ? hedefSet(prog.a) : ALT[1];
@@ -148,12 +158,12 @@ export function oneriler(gecmis, prog, simdi) {
       .filter((g) => g !== 'karin')
       .map((g) => [g, iki[g] / 2])
       .sort((a, b) => a[1] - b[1])[0];
-    if (z[1] < alt * 0.75) o.push({ tip: 'az', grup: z[0], ad: `${GRUP[z[0]].ad} az çalışıyor`, metin: `Son iki haftada haftalık ortalaması ${YUV(z[1])} set, hedef ${alt}. Programına bir ${GRUP[z[0]].ad.toLocaleLowerCase('tr')} hareketi ya da set ekle.` });
+    if (z[1] < alt * 0.75) o.push({ tip: 'az', grup: z[0], ad: t('{ad} az çalışıyor', { ad: t(GRUP[z[0]].ad) }), metin: t('Son iki haftada haftalık ortalaması {o} set, hedef {h}. Programına bir {ad} hareketi ya da set ekle.', { o: sy(z[1], { maximumFractionDigits: 1 }), h: alt, ad: DIL === 'de' ? t(GRUP[z[0]].ad) : t(GRUP[z[0]].ad).toLocaleLowerCase(DIL) }) });
     const itis = iki.gogus;
     const cekis = iki.sirt;
-    if (itis > cekis * 1.5 && itis > 4) o.push({ tip: 'denge', ad: 'İtiş, çekişten fazla', metin: 'Omuz sağlığı için sırt setin göğüsten az olmasın. Bir row ya da pulldown ekle.' });
+    if (itis > cekis * 1.5 && itis > 4) o.push({ tip: 'denge', ad: t('İtiş, çekişten fazla'), metin: t('Omuz sağlığı için sırt setin göğüsten az olmasın. Bir row ya da pulldown ekle.') });
   }
-  if (art.length && art[0].p >= 3) o.push({ tip: 'iyi', id: art[0].id, ad: `${H[art[0].id].ad} yüzde ${Math.round(art[0].p)} arttı`, metin: `${art[0].l.length} antrenmanda en çok burada ilerledin. Aynı şekilde devam et.` });
+  if (art.length && art[0].p >= 3) o.push({ tip: 'iyi', id: art[0].id, ad: t('{ad} yüzde {p} arttı', { ad: t(H[art[0].id].ad), p: Math.round(art[0].p) }), metin: t('{n} antrenmanda en çok burada ilerledin. Aynı şekilde devam et.', { n: art[0].l.length }) });
   return o.slice(0, 4);
 }
 
@@ -170,7 +180,7 @@ export function ornek(prog, simdi) {
       g.push({
         t: pzt(simdi) - (w - 1) * 7 * GUN + ((d.gun ?? i * 2) - 7) * GUN + 18 * 3600000,
         ad: d.ad,
-        not: n % 5 === 0 ? 'Uykum azdı, yine de hepsini yaptım.' : '',
+        not: n % 5 === 0 ? t('Uykum azdı, yine de hepsini yaptım.') : '',
         ornek: true,
         har: d.har.map((x, k) => {
           const b = ilk[H[x.h].alet] * (H[x.h].b ? 1 : 0.5);
@@ -180,4 +190,91 @@ export function ornek(prog, simdi) {
       });
     });
   return g.filter((x) => x.t < simdi);
+}
+
+/* ---------------------------------------------------------------- numbers for the charts (pure) */
+/* kg x reps of one session, warm-ups and bodyweight sets (no kg) count as 0 */
+export const tonaj = (o) => o.har.reduce((a, x) => a + x.set.reduce((b, s) => b + sayi(s.kg) * sayi(s.t), 0), 0);
+/* `n` weeks, oldest first, the last one is the week of `simdi`: sessions, sets, tonnage and sets per group */
+export function haftaKova(gecmis, n, simdi) {
+  const son = pzt(simdi);
+  const k = [];
+  for (let i = n - 1; i >= 0; i--) {
+    const d = new Date(son);
+    d.setDate(d.getDate() - i * 7);
+    const t = d.getTime();
+    const e = new Date(d);
+    e.setDate(e.getDate() + 7);
+    const o = gecmis.filter((x) => x.t >= t && x.t < e.getTime());
+    k.push({ t, antr: o.filter((x) => !x.serbest).length, set: yapilan(gecmis, t, e.getTime()).set, ton: o.reduce((a, x) => a + tonaj(x), 0), grup: yapilan(gecmis, t, e.getTime()).grup });
+  }
+  return k;
+}
+/* the mean of the points inside the last `gun` days, for each point */
+export function hareketliOrt(l, gun = 7) {
+  return l.map((p, i) => {
+    let s = 0;
+    let c = 0;
+    for (let j = i; j >= 0 && p.t - l[j].t < gun * GUN; j--) {
+      s += l[j].v;
+      c++;
+    }
+    return { t: p.t, v: s / c };
+  });
+}
+/* kg (or any unit) per week over the last `gun` days, by a straight line through the points; null when it cannot be told */
+export function egim(l, gun, simdi) {
+  const p = l.filter((x) => x.t > simdi - gun * GUN && x.t <= simdi);
+  if (p.length < 2 || p[p.length - 1].t - p[0].t < 5 * GUN) return null;
+  const mx = p.reduce((a, x) => a + x.t, 0) / p.length;
+  const my = p.reduce((a, x) => a + x.v, 0) / p.length;
+  let a = 0;
+  let b = 0;
+  for (const x of p) {
+    a += (x.t - mx) * (x.v - my);
+    b += (x.t - mx) ** 2;
+  }
+  return b ? (a / b) * 7 * GUN : null;
+}
+/* the indexes of points that beat everything before them (the first point is only the start) */
+export function rekorNoktalari(l) {
+  const r = [];
+  let en = -Infinity;
+  l.forEach((p, i) => {
+    if (i && p.v > en) r.push(i);
+    en = Math.max(en, p.v);
+  });
+  return r;
+}
+/* change of a series over the last `gun` days: against the last point before the window, else the first one inside it */
+export function degisim(l, gun, simdi) {
+  if (l.length < 2) return null;
+  const son = l[l.length - 1];
+  const sinir = simdi - gun * GUN;
+  const once = l.filter((x) => x.t <= sinir);
+  const ref = once.length ? once[once.length - 1] : l.find((x) => x.t > sinir);
+  if (!ref || ref === son) return null;
+  return { fark: son.v - ref.v, yuzde: ref.v ? (son.v / ref.v - 1) * 100 : 0, ref, son };
+}
+/* each move's best estimate and heaviest set, with their dates, the newest record first */
+export function rekorListesi(gecmis) {
+  const ids = [...new Set(gecmis.flatMap((o) => o.har.map((x) => x.h)))];
+  const r = [];
+  for (const id of ids) {
+    const c = cizgi(gecmis, id);
+    if (!c.length) continue;
+    const kgli = c.some((x) => x.kgli);
+    const k = kgli ? c.filter((x) => x.kgli) : c;
+    let en = k[0];
+    for (const x of k) if (x.v >= en.v) en = x;
+    let agir = null;
+    if (kgli)
+      for (const x of c)
+        for (const s of x.set) {
+          const kg = sayi(s.kg);
+          if (kg > 0 && sayi(s.t) > 0 && (!agir || kg > agir.kg || (kg === agir.kg && sayi(s.t) >= agir.t))) agir = { kg, t: sayi(s.t), gun: x.t };
+        }
+    r.push({ id, kgli, v: en.v, gun: en.t, agir, say: k.length });
+  }
+  return r.sort((a, b) => b.gun - a.gun);
 }

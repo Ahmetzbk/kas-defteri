@@ -1,9 +1,10 @@
 /* Two small helps at the bar: which plates go on each side, and the warm-up sets before the first working set. */
 import { HAREKETLER as H } from './veri.js';
+import { t, sayi } from './dil.js';
 
 const BAR = 20;
 const PLAKA = [25, 20, 15, 10, 5, 2.5, 1.25];
-const yaz = (n) => String(Math.round(n * 100) / 100).replace('.', ',');
+const yaz = (n) => sayi(Math.round(n * 100) / 100, { maximumFractionDigits: 2, useGrouping: false });
 
 /* the plates on one side for a total on a 20 kg bar; null when it cannot be made */
 export function plakalar(kg) {
@@ -20,14 +21,14 @@ export function plakalar(kg) {
 export function plakaMetin(kg) {
   const n = parseFloat(String(kg ?? '').replace(',', '.'));
   if (!(n > 0)) return '';
-  if (n < BAR) return `Bar tek başına ${BAR} kg, bundan hafifi için EZ bar ya da dambıl.`;
-  if (n === BAR) return `Boş bar, ${BAR} kg.`;
+  if (n < BAR) return t('Bar tek başına {bar} kg, bundan hafifi için EZ bar ya da dambıl.', { bar: BAR });
+  if (n === BAR) return t('Boş bar, {bar} kg.', { bar: BAR });
   const l = plakalar(n);
   if (!l) {
     const y = BAR + Math.round((n - BAR) / 2.5) * 2.5;
-    return `${yaz(n)} kg tam çıkmaz, en yakını ${yaz(y)} kg: her yana ${plakalar(y).map(yaz).join(' + ')}.`;
+    return t('{n} kg tam çıkmaz, en yakını {y} kg: her yana {l}.', { n: yaz(n), y: yaz(y), l: plakalar(y).map(yaz).join(' + ') });
   }
-  return `Her yana: ${l.map(yaz).join(' + ')} <small>(bar ${BAR} kg)</small>`;
+  return t('Her yana: {l} <small>(bar {bar} kg)</small>', { l: l.map(yaz).join(' + '), bar: BAR });
 }
 
 /* warm-up for a big lift: lighter sets with fewer reps on the way to the working weight */
@@ -53,7 +54,7 @@ export function isinmaHtml(id, kg) {
   const l = isinma(id, kg);
   if (!l.length) return '';
   const bar = H[id].alet === 'bar';
-  return `<details class="aciklir isin"><summary>Isınma setleri <small class="sol">${l.length} hafif set, sayılmaz</small></summary>
-    <ol class="isin-l">${l.map((x) => `<li><b class="say">${yaz(x.kg)} kg × ${x.t}</b>${bar ? `<small class="sol">${x.kg === BAR ? 'boş bar' : 'her yana ' + (plakalar(x.kg) || []).map(yaz).join(' + ')}</small>` : ''}</li>`).join('')}</ol>
-    <p class="kck sol">Aralarında kısa dinlen. Isınma setlerini kaydetmen gerekmez.</p></details>`;
+  return `<details class="aciklir isin"><summary>${t('Isınma setleri')} <small class="sol">${t('{n} hafif set, sayılmaz', { n: l.length })}</small></summary>
+    <ol class="isin-l">${l.map((x) => `<li><b class="say">${yaz(x.kg)} kg × ${x.t}</b>${bar ? `<small class="sol">${x.kg === BAR ? t('boş bar') : t('her yana {l}', { l: (plakalar(x.kg) || []).map(yaz).join(' + ') })}</small>` : ''}</li>`).join('')}</ol>
+    <p class="kck sol">${t('Aralarında kısa dinlen. Isınma setlerini kaydetmen gerekmez.')}</p></details>`;
 }
