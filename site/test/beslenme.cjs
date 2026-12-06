@@ -79,8 +79,8 @@ const DUN = anahtar(new Date().setDate(new Date().getDate() - 1));
     };
     const k = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
     const yemek = {};
-    /* three weeks of breakfasts: bananas and eggs, a day off now and then */
-    for (let n = 1; n <= 20; n++) {
+    /* four weeks of breakfasts (so the last four calendar weeks all have some, whatever the weekday): bananas and eggs, a day off now and then */
+    for (let n = 1; n <= 27; n++) {
       if (n % 6 === 0) continue;
       const t = gun(n).getTime() + 8 * 3600000;
       yemek[k(gun(n))] = [

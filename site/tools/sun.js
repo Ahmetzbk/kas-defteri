@@ -1,6 +1,7 @@
 /* Serves the page locally inside the same skeleton the artifact gets: node tools/sun.js [port] [page]
    /api/* is answered by the real Worker (worker/kas.js) on a D1 made on node:sqlite (tools/d1.mjs): in memory, so it
-   starts empty each run, or in a file when KD_D1=<path> is set. */
+   starts empty each run, or in a file when KD_D1=<path> is set. /yz/* too: with KD_YZ=sahte it answers with canned
+   AI replies (tools/yzsahte.mjs), no key and no cost; else it is off. */
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
@@ -9,7 +10,11 @@ const T = { '.js': 'text/javascript', '.webp': 'image/webp', '.html': 'text/html
 const BAS =
   '<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0;font:14px system-ui}img{max-width:100%}[hidden]{display:none!important}</style></head><body>';
 let api = null;
-const apiAl = () => (api ||= Promise.all([import('../worker/kas.js'), import('./d1.mjs')]).then(([w, d]) => ({ w: w.default, env: { DB: d.sahteD1(process.env.KD_D1 || ':memory:') } })));
+const apiAl = () =>
+  (api ||= Promise.all([import('../worker/kas.js'), import('./d1.mjs'), import('../worker/yz.js'), import('./yzsahte.mjs')]).then(([w, d, y, s]) => {
+    if (process.env.KD_YZ === 'sahte') y.yzAyar.cagir = s.sahteCagir;
+    return { w: w.default, env: { DB: d.sahteD1(process.env.KD_D1 || ':memory:'), ...(process.env.KD_YZ === 'sahte' ? { ANTHROPIC_API_KEY: 'sahte' } : {}) } };
+  }));
 function apiCevap(q, r) {
   const g = [];
   q.on('data', (c) => g.push(c));
@@ -28,7 +33,7 @@ function apiCevap(q, r) {
 }
 http
   .createServer((q, r) => {
-    if (q.url.startsWith('/api/')) return apiCevap(q, r);
+    if (q.url.startsWith('/api/') || q.url.startsWith('/yz/')) return apiCevap(q, r);
     const u = decodeURIComponent(q.url.split('?')[0]);
     if (u === '/') return r.writeHead(200, { 'content-type': T['.html'] }).end(BAS + fs.readFileSync(path.join(K, (process.argv[3] || 'index') + '.html'), 'utf8') + '</body></html>');
     const f = path.join(K, u);

@@ -4,8 +4,10 @@
    POST /gorus {puan, metin, ekran, en}  stores a short feedback with the date only.
    GET  /rapor?k=<secret>  the counters and the feedback as JSON (the RAPOR secret).
    /api/*  accounts and the person's data (worker/hesap.js).
+   /yz/*   the AI summary of a workout and the foods on a meal photo (worker/yz.js).
    Without the DB binding the POSTs answer 204 and do nothing. */
 import { hesap } from './hesap.js';
+import { yz } from './yz.js';
 
 export const OLAYLAR = ['ac', 'program', 'antrenman_basla', 'antrenman_bitir', 'hareket', 'gelisim'];
 export const GUNLUK_GORUS = 200; // feedback rows a day, in total
@@ -86,6 +88,7 @@ export default {
       if (p === '/olay' || p === '/gorus') return q.method === 'POST' ? (p === '/olay' ? await olay(q, env) : await gorus(q, env)) : bos(405);
       if (p === '/rapor') return q.method === 'GET' ? await rapor(q, env) : bos(405);
       if (p.startsWith('/api/')) return await hesap(q, env);
+      if (p.startsWith('/yz/')) return await yz(q, env);
     } catch {
       return bos(500);
     }

@@ -7,6 +7,7 @@ import { kodTemiz, offAdres, offCevap, kodluBesin } from './barkod.js';
 import { $, $$, ek, kac, D, sakla, tabaka, TIK } from './ortak.js';
 import { t, sayi, tarih, YER } from './dil.js';
 import { sesVar, dinle } from './ses.js';
+import { fotoKur } from './fotokalori.js';
 import { harcamaTahmin, eksikMetin } from './harcama.js';
 
 const sayiYaz = (n) => sayi(Math.round(n));
@@ -20,6 +21,7 @@ export const DIYETISYEN = t('Tahmini, genel bilgidir. Hamilelik, emzirme, bir ha
 const IK_SIL = '<svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M10 7V5h4v2M7 7l1 13h8l1-13M10 11v6M14 11v6"/></svg>';
 const IK_GERI = '<svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>';
 const IK_ILERI = '<svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>';
+const IK_FOTO = '<svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>';
 const IK_BARKOD = '<svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8V5h3M18 5h3v3M21 16v3h-3M6 19H3v-3M8 9v6M11 9v6M14 9v6M17 9v6"/></svg>';
 
 /* ---------------------------------------------------------------- data */
@@ -83,7 +85,7 @@ const yeniDurum = () => ({ metin: '', l: [], ogun: null, secim: {} });
 export const girdiHtml = (id, kucuk = false, barkod = false) => `<form class="bsl-gir${kucuk ? ' kucuk' : ''}" id="${id}" autocomplete="off" novalidate>
     <label for="${id}-i" class="${kucuk ? 'gizli' : 'bsl-et'}">${t('Ne yedin?')}</label>
     <div class="bsl-satir"><input id="${id}-i" type="text" inputmode="text" enterkeyhint="done" placeholder="${t('Örn. 1 muz, 2 yumurta')}" maxlength="300" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="${id}-ip">${sesVar() ? `<button class="yuv bsl-mik" type="button" aria-pressed="false" aria-label="${t('Sesle söyle')}"><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>` : ''}<button class="dug" type="submit">${t('Ekle')}</button></div>
-    ${barkod ? '<div class="bsl-arac">' : ''}<p class="kck sol bsl-ip" id="${id}-ip">${sesVar() ? t('Yaz ya da mikrofona söyle: “iki yumurta bir muz”.') : t('Virgülle ayır.')} ${t('Miktar yazmazsan 1 porsiyon sayılır.')}</p>${barkod ? `<button type="button" class="cip bsl-bk-ac">${IK_BARKOD}${t('Barkod')}</button></div>` : ''}
+    ${barkod ? '<div class="bsl-arac">' : ''}<p class="kck sol bsl-ip" id="${id}-ip">${sesVar() ? t('Yaz ya da mikrofona söyle: “iki yumurta bir muz”.') : t('Virgülle ayır.')} ${t('Miktar yazmazsan 1 porsiyon sayılır.')}</p>${barkod ? `<button type="button" class="cip bsl-bk-ac">${IK_BARKOD}${t('Barkod')}</button><button type="button" class="cip bsl-foto-ac" hidden>${IK_FOTO}${t('Fotoğraf')}</button></div>` : ''}
     <div class="bsl-on" id="${id}-on"></div>
     <p class="bsl-durum" id="${id}-d" role="status" aria-live="polite"></p>
   </form>`;
@@ -182,6 +184,13 @@ export function girdiKur(f, gunF, sonra) {
   };
   const bk = $('.bsl-bk-ac', f);
   if (bk) bk.onclick = () => barkodAc(koy);
+  fotoKur($('.bsl-foto-ac', f), (l) => {
+    if (!l.length) return;
+    const yeni = l.map((x) => kayitYap(x, s.ogun || ogunSaat(Date.now())));
+    ekle(gunF(), yeni);
+    const top = gunToplam(yeni);
+    sonra(t('{n} besin eklendi, {k} kcal.', { n: yeni.length, k: sayiYaz(top.k) }));
+  });
   on.addEventListener('click', (e) => {
     const b = e.target.closest('button');
     if (!b) return;

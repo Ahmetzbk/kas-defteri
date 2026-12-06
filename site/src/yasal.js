@@ -29,7 +29,11 @@ export function gizlilik() {
   <p>${t('Çerez kullanmıyoruz. Reklam yok. Üçüncü taraf yazı tipi ya da izleyici yok, yazı tipleri bu siteden gelir.')}</p></div>
   <div class="blok genis"><h2>${t('Görüş yazarsan')}</h2>
   <p>${t('Puanın ve yazdığın metin, sadece günün tarihiyle saklanır. Kim olduğun kaydedilmez. Lütfen kimliğini ya da sağlık bilgini yazma.')}</p>
-  <div class="kumanda"><button class="dug ikn" data-gorus>${t('Görüş yaz')}</button></div></div></section>`;
+  <div class="kumanda"><button class="dug ikn" data-gorus>${t('Görüş yaz')}</button></div></div>
+  <div class="blok genis"><h2>${t('Yapay zeka özellikleri')}</h2>
+  <p>${t('Antrenman özeti için bitirdiğin antrenmanın sayıları (hareketler, setler, kilolar, geçen seferle farkı) Anthropic’in Claude modeline gönderilir. Adın, e-postan ve cevapların gönderilmez.')}</p>
+  <p>${t('Fotoğraftan kalori için çektiğin fotoğraf Claude’a gönderilir ve okunduktan sonra saklanmaz. Fotoğrafta yüz ya da kişisel bilgi olmamasına dikkat et.')}</p>
+  <p>${t('Anthropic bu verileri modelini eğitmek için kullanmaz. Kötüye kullanımı önlemek için IP adresinin yalnızca özetini (kendisini değil) bir gün tutarız.')}</p></div></section>`;
   $('#sil').onclick = () =>
     tabaka(t('Veri silinsin mi?'), `<p>${t('Programın, antrenman kayıtların, kilo ve notların bu cihazdan silinir. Geri gelmez.')}</p><p class="kck sol">${t('Hesabına giriş yaptıysan bu cihazda oturumun da kapanır. Hesabındaki verin kalır.')}</p><button class="dug tam" data-e>${t('Evet, sil')}</button><button class="dug ikn tam" data-v>${t('Vazgeç')}</button>`, (d, kapat) => {
       $('[data-v]', d).onclick = kapat;

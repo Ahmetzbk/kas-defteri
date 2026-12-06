@@ -1,1 +1,1 @@
-{"name":"kas-defteri-site","private":true,"license":"UNLICENSED","dependencies":{"esbuild":"^0.24.0","pdfjs-dist":"^6.5.438","three":"^0.170.0"}}
+{"name":"kas-defteri-site","private":true,"license":"UNLICENSED","dependencies":{"@anthropic-ai/sdk":"^1.17.0","esbuild":"^0.24.0","pdfjs-dist":"^6.5.438","three":"^0.170.0"}}

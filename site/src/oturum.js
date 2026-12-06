@@ -10,6 +10,7 @@ import { sesHazirla, zil } from './uygulama.js';
 import { plakaMetin, isinmaHtml } from './isinma.js';
 import { bugunku, secilenDk } from './vakit.js';
 import { HAREKET } from './hareket.js';
+import { bilgi, kuralOzet, yzOzet, yzAcik, ozetHtml } from './yz.js';
 import { ritimKur, ritimDur, ritimDegis } from './ritim.js';
 import { siradaki, bitti as gunBitti } from './takvim.js';
 import { kartCiz, kartPaylas, KALIPLAR, kalipAd } from './kart.js';
@@ -316,6 +317,7 @@ export function ozet() {
   if (!o) return git('bugun');
   const { k } = yapilan([o], 0);
   const en = Math.max(...Object.values(k), 1);
+  const bilgiO = bilgi(o, D.gecmis, D.prog);
   const l = Object.entries(k).sort((a, b) => b[1] - a[1]).slice(0, 6);
   const sets = o.har.reduce((a, x) => a + x.set.length, 0);
   const ton = o.har.reduce((a, x) => a + x.set.reduce((b, y) => b + sayi(y.kg) * sayi(y.t), 0), 0);
@@ -324,11 +326,21 @@ export function ozet() {
     <div class="ekran ustune"><div class="blok"><p class="sol">${t('Sıradaki antrenman: {ad}.', { ad: kac(gunAd(D.prog.gunler[D.sira % D.prog.gunler.length].ad)) })}</p></div>
       <div class="kutular"><div><b class="say">${sets}</b><span>${t('set')}</span></div><div><b class="say">${Math.max(1, Math.round((o.sn || 60) / 60))}</b><span>${t('dakika')}</span></div>${ton ? `<div><b class="say">${sayiYaz(Math.round(ton))}</b><span>${t('kg toplam yük')}</span></div>` : ''}</div>
       ${o.rekor?.length ? `<div class="blok"><h2>${t('Yeni rekor')}</h2>${o.rekor.map((r) => `<p class="onr art"><b>${t(H[r.h].ad)}</b><span class="say">${r.kg ? r.kg + ' kg × ' : ''}${r.t}</span></p>`).join('')}</div>` : ''}
+      ${ozetHtml(o.yz || kuralOzet(bilgiO), !!o.yz)}
       <div class="blok"><h2>${t('Bugün çalışan kaslar')}</h2><div class="oran">${l.map(([i, v]) => `<div class="${v === en ? 'ana' : ''}"><b>${t(KAS[i])}</b><span><i style="width:${(v / en) * 100}%"></i></span><span class="sol kck say">${t('{n} set', { n: yaz1(v) })}</span></div>`).join('')}</div></div>
       <label class="blok"><h2>${t('Not')}</h2><textarea id="onot" rows="3" maxlength="400" placeholder="${t('Nasıl geçti? Uyku, ağrı, enerji')}">${kac(o.not)}</textarea></label>
       <div class="kumanda"><button class="dug" id="paylas">${t('Kartını paylaş')}</button><a class="dug ikn" href="#gelisim">${t('Gelişimi gör')}</a><a class="dug ikn" href="#bugun">${t('Bitti')}</a></div></div></div></section>`;
   sahneKur($('#sahne'), null, isik(k, en), 1);
   aciKur();
+  if (!o.yz && !o.yzYok)
+    yzAcik().then(async (acik) => {
+      if (!acik) return;
+      const oz = await yzOzet(bilgiO);
+      if (!oz) return;
+      o.yz = oz;
+      sakla();
+      $('#yz-ozet')?.replaceWith(Object.assign(document.createElement('div'), { innerHTML: ozetHtml(oz, true) }).firstElementChild);
+    });
   $('#onot').oninput = (e) => {
     o.not = e.target.value;
     sakla();

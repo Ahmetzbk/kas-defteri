@@ -149,6 +149,18 @@ body.yalin { padding-bottom: 0 }
 .kart-sec .kart-on { flex: none; height: min(56vh, 560px); max-height: none; max-width: none; margin: 0; scroll-snap-align: center }
 .kart-sec .kart-on[data-i="2"] { background: repeating-conic-gradient(#3a3a3a 0 25%, #4a4a4a 0 50%) 0 0 / 24px 24px }
 .kart-nok { display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; margin: 4px 0 14px }
+.yz-ozet h3 { font-size: 15px; margin: 14px 0 6px; color: var(--yazi2, inherit) }
+.yz-bas { margin: 4px 0 0; font-size: 17px; line-height: 1.35 }
+.yz-l { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px }
+.yz-l li { position: relative; padding-left: 22px; line-height: 1.45 }
+.yz-l li::before { content: ""; position: absolute; left: 4px; top: .55em; width: 8px; height: 8px; border-radius: 50% }
+.yz-l.iyi li::before { background: var(--iyi, #2e9d5b) }
+.yz-l.eksik li::before { background: #e0a030 }
+.yz-l.ileri li::before { background: var(--ana) }
+.yz-rozet { font-size: 12px; font-weight: 700; padding: 3px 10px; border-radius: 99px; background: var(--yuz2); white-space: nowrap }
+.yz-foto-on { display: block; width: 100%; max-height: 38vh; object-fit: cover; border-radius: 16px; margin-bottom: 12px }
+.yz-kalem { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--cizgi, rgba(128,128,128,.2)) }
+.yz-kalem input { width: 84px; min-height: 44px; border: 0; border-radius: 12px; background: var(--yuz2); text-align: center; font: inherit; color: var(--yazi) }
 .olcu-sec { min-width: 0 }
 .olcu-sec button { min-width: 0; flex: 1 1 0; padding-inline: 2px; font-size: 14px }
 .olcu-l { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px }
