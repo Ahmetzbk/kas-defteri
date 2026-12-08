@@ -5,6 +5,7 @@
 import { HAREKETLER as H, GRUP } from './veri.js';
 import { cizgi, sayi, sonraki, yapilan, GUN } from './gelisim.js';
 import { gunAd } from './program.js';
+import { nedenAd, bolgeAd } from './atla.js';
 import { t, DIL, sayi as sy } from './dil.js';
 const kac = (x) => String(x).replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
 
@@ -28,6 +29,7 @@ export function bilgi(o, gecmis, prog) {
     const [bu] = cizgi([o], x.h);
     const p = plan?.har.find((y) => y.h === x.h);
     const r = { ad: t(H[x.h]?.ad || x.h), setler: x.set.map(kgT) };
+    if (x.ek) r.bugunluk_eklendi = true;
     if (son) {
       r.gecen = son.set.map(kgT);
       if (bu && son.kgli === bu.kgli && son.v) r.degisim_yuzde = Math.round((bu.v / son.v - 1) * 1000) / 10;
@@ -40,10 +42,19 @@ export function bilgi(o, gecmis, prog) {
     }
     return r;
   });
-  const atlanan = (plan?.har || []).filter((p) => !o.har.some((x) => x.h === p.h)).map((p) => t(H[p.h]?.ad || p.h));
+  /* skipped: planned and not done, or skipped by hand (with the reason the lifter gave) */
+  const neden = (h) => (o.atla || []).find((a) => a.h === h);
+  const atlaAd = (h) => {
+    const a = neden(h);
+    return t(H[h]?.ad || h) + (a ? ` (${nedenAd(a.n)}${a.n === 'agri' ? ', ' + bolgeAd(a.b).toLocaleLowerCase(DIL) : ''})` : '');
+  };
+  const atlanan = [...new Set([...(plan?.har || []).filter((p) => !o.har.some((x) => x.h === p.h && x.set.length)).map((p) => p.h), ...(o.atla || []).map((a) => a.h)])]
+    .filter((h) => neden(h)?.n !== 'agri') // skips for pain have their own list
+    .map(atlaAd);
+  const agrilar = (o.atla || []).filter((a) => a.n === 'agri').map((a) => ({ ad: t(H[a.h]?.ad || a.h), bolge: bolgeAd(a.b).toLocaleLowerCase(DIL) }));
   const eksikSet = (plan?.har || [])
     .map((p) => ({ p, x: o.har.find((x) => x.h === p.h) }))
-    .filter(({ p, x }) => x && x.set.length < p.set)
+    .filter(({ p, x }) => x && x.set.length < p.set && !neden(p.h))
     .map(({ p, x }) => ({ ad: t(H[p.h].ad), yapilan: x.set.length, plan: p.set }));
   const { grup } = yapilan([o], 0);
   const topG = Object.values(grup).reduce((a, b) => a + b, 0) || 1;
@@ -57,6 +68,7 @@ export function bilgi(o, gecmis, prog) {
     hareketler,
     rekorlar: (o.rekor || []).map((r) => `${t(H[r.h]?.ad || r.h)}: ${r.kg ? sy(r.kg) + ' kg × ' : ''}${r.t}`),
     atlanan_hareketler: atlanan,
+    agri_ile_atlanan: agrilar,
     eksik_setler: eksikSet,
     kas_gruplari_yuzde: Object.fromEntries(Object.entries(grup).filter(([, v]) => v > 0).map(([g, v]) => [t(GRUP[g].ad), Math.round((v / topG) * 100)])),
     son_iki_hafta_haftalik_set: Object.fromEntries(Object.entries(iki).map(([g, v]) => [t(GRUP[g].ad), Math.round((v / 2) * 10) / 10])),
@@ -76,6 +88,7 @@ export function kuralOzet(b) {
   if (!iyi.length) iyi.push(b.ilk_antrenman ? t('İlk antrenmanın kayıtlı: {n} set, {d} dakika. Bundan sonrası buna göre ölçülecek.', { n: b.set, d: b.dakika }) : t('{n} set, {d} dakika: bir antrenman daha cebinde.', { n: b.set, d: b.dakika }));
   const dus = b.hareketler.filter((h) => h.degisim_yuzde < -3);
   if (dus.length) eksik.push(t('{ad} geçen seferin gerisinde kaldı. Uyku ve yemek yerinde mi?', { ad: dus[0].ad }));
+  for (const a of (b.agri_ile_atlanan || []).slice(0, 2)) eksik.push(t('{ad}: {b} ağrısı yüzünden atlandı. Sürerse bir doktora ya da fizyoterapiste görün.', { ad: a.ad, b: a.bolge }));
   if (b.atlanan_hareketler.length) eksik.push(t('Atlanan: {l}.', { l: b.atlanan_hareketler.join(', ') }));
   for (const e of b.eksik_setler.slice(0, 2)) eksik.push(t('{ad}: {a} / {b} set.', { ad: e.ad, a: e.yapilan, b: e.plan }));
   const alti = b.hareketler.filter((h) => h.alti >= 2);

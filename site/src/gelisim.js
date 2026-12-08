@@ -3,6 +3,7 @@
 import { HAREKETLER as H, GRUP, KAS } from './veri.js';
 import { ALT, hedefSet, kat, grupDe } from './program.js';
 import { t, DIL, sayi as sy } from './dil.js';
+import { sonAgri, agriBolgeleri, bolgeAd } from './atla.js';
 
 export const GUN = 86400000;
 export const sayi = (x) => {
@@ -96,20 +97,64 @@ export function setRekorMu(gecmis, id, set) {
   return p.v > Math.max(...l.map((q) => q.v)) * 1.001 && p.kgli === l[l.length - 1].kgli;
 }
 
-const ADIM = { bar: 2.5, dambil: 1, makine: 5, kablo: 2.5, vucut: 0 };
+const ADIM = { bar: 2.5, dambil: 1, makine: 5, kablo: 2.5, vucut: 0, kettlebell: 2, bant: 1 };
+const TABAN = { bar: 20 }; // the lightest load the equipment can take (an empty Olympic bar)
 const YUV = (x) => String(Math.round(x * 10) / 10).replace('.', ',');
-/* what to load next time: double progression inside the rep range */
-export function sonraki(gecmis, x) {
+/* gyms step dumbbells by 1 kg up to 10 kg, by 2 kg above */
+const adimOf = (alet, kg) => (alet === 'dambil' && kg >= 10 ? 2 : ADIM[alet] || 2.5);
+const asagi = (kg, alet) => {
+  const a = adimOf(alet, kg);
+  return Math.max(TABAN[alet] || a, Math.floor(kg / a + 1e-9) * a);
+};
+/* the weight for a move's next session, from its last one (double progression inside the rep range): the working sets'
+   reps against the plan's range, the reps left (kal) against the plan's own, a stall, a long break, a skip for pain of
+   this move and pain in the same region on another move. simdi is given when the session is about to start (the break
+   counts then). A lighter weight is rounded down to what the equipment can load. */
+export function sonraki(gecmis, x, simdi) {
   const l = cizgi(gecmis, x.h);
-  if (!l.length) return null;
-  const s = l[l.length - 1].set;
+  const agri = sonAgri(gecmis, x.h, simdi);
+  const bolge = (b) => bolgeAd(b).toLocaleLowerCase(DIL);
+  if (!l.length) return agri ? { kg: '', yon: -1, neden: t('Geçen sefer {b} ağrısı yüzünden atladın. Hafif başla; keskin ağrı, uyuşma ya da şişlik olursa dur.', { b: bolge(agri.b) }) } : null;
+  const son = l[l.length - 1];
   const h = H[x.h];
-  const kg = Math.max(...s.map((y) => sayi(y.kg)));
-  const hepUst = s.length >= Math.min(2, x.set) && s.every((y) => sayi(y.t) >= x.t[1]);
+  const kg = Math.max(...son.set.map((y) => sayi(y.kg)));
+  const s = kg ? son.set.filter((y) => sayi(y.kg) >= kg * 0.85) : son.set; // working sets; lighter warm-up sets are left out
+  const hepUst = s.length >= x.set && s.every((y) => sayi(y.t) >= x.t[1]);
   const altta = s.filter((y) => sayi(y.t) < x.t[0]).length;
-  if (!kg) return hepUst ? { kg: '', neden: t('Geçen sefer hepsi {n} oldu. Bu kez birer tekrar artır ya da zor halini dene.', { n: x.t[1] }) } : { kg: '', neden: t('Aynı devam, her sete bir tekrar eklemeyi dene.') };
-  if (hepUst) return { kg: YUV(kg + (ADIM[h.alet] || 2.5)), yon: 1, neden: t('Geçen sefer bütün setler {n} tekrara ulaştı, kiloyu artır.', { n: x.t[1] }) };
-  if (altta >= 2) return { kg: YUV(Math.max(kg * 0.9, kg - 5)), yon: -1, neden: t('İki set {n} tekrarın altında kaldı, kiloyu biraz düşür.', { n: x.t[0] }) };
+  const cokAlt = kg > 0 && s.some((y) => sayi(y.kg) === kg && sayi(y.t) <= x.t[0] - 2); // the top set missed the range by 2+
+  const kal = s.map((y) => y.kal).filter((k) => k != null);
+  const ortKal = kal.length ? kal.reduce((a, b) => a + b, 0) / kal.length : null;
+  const kolay = s.length >= x.set && kal.length === s.length && Math.min(...kal) >= (x.kal ?? 2) + 2; // all planned sets done, all easy // easy against the plan's own reps left
+  const ara = simdi ? Math.floor((simdi - son.t) / GUN) : 0;
+  const kes = ara >= 56 ? 0.7 : ara >= 28 ? 0.8 : 0.9;
+  const bolgeAgri = agriBolgeleri(gecmis, simdi || son.t).find((b) => (h.uzak || []).includes(b));
+  if (!kg) {
+    if (agri) return { kg: '', yon: -1, neden: t('Geçen sefer {b} ağrısı yüzünden atladın. Kolay haliyle başla; keskin ağrı, uyuşma ya da şişlik olursa dur.', { b: bolge(agri.b) }) };
+    if (ara >= 14) return { kg: '', yon: -1, neden: t('Bu harekete {n} gündür ara verdin. Geçen seferden biraz azıyla başla.', { n: ara }) };
+    if (altta >= 2) return { kg: '', yon: -1, neden: x.sure ? t('İki set {n} saniyenin altında kaldı. Aynı süreyi hedefle ya da kolay halini dene.', { n: x.t[0] }) : t('İki set {n} tekrarın altında kaldı. Aynı hedefle devam et ya da kolay halini dene.', { n: x.t[0] }) };
+    if (hepUst) return { kg: '', yon: 1, neden: x.sure ? t('Geçen sefer hepsi {n} saniye oldu. Bu kez her sete 5 saniye ekle ya da zor halini dene.', { n: x.t[1] }) : t('Geçen sefer hepsi {n} oldu. Bu kez birer tekrar artır ya da zor halini dene.', { n: x.t[1] }) };
+    return { kg: '', yon: 0, neden: x.sure ? t('Aynı devam, her sete 5 saniye eklemeyi dene.') : t('Aynı devam, her sete bir tekrar eklemeyi dene.') };
+  }
+  /* a lighter weight; when the equipment cannot go lighter, the reps come down instead */
+  const dus = (oran, neden) => {
+    const y = asagi(kg * oran, h.alet);
+    return y >= kg ? { kg: YUV(kg), yon: 0, neden: neden + ' ' + t('Kilo zaten en hafif yerinde; tekrarları azaltarak başla.') } : { kg: YUV(y), yon: -1, neden };
+  };
+  const adim = adimOf(h.alet, kg);
+  if (agri) return dus(0.75, t('Geçen sefer {b} ağrısı yüzünden atladın. Kiloyu yüzde 25 düşürdüm. Keskin ağrı, uyuşma ya da şişlik olursa dur.', { b: bolge(agri.b) }));
+  if (ara >= 14) return dus(kes, t('Bu harekete {n} gündür ara verdin. Kiloyu yüzde {p} düşürdüm, birkaç antrenmanda eski yerine gelirsin.', { n: ara, p: Math.round((1 - kes) * 100) }));
+  if (altta >= 2 || cokAlt) return dus(Math.max(0.9, (kg - 5) / kg), t('Setler {n} tekrarın altında kaldı, kiloyu biraz düşür.', { n: x.t[0] }));
+  const artacak = hepUst || (kolay && !altta);
+  if (artacak && bolgeAgri) return { kg: YUV(kg), yon: 0, neden: t('Yakın zamanda {b} ağrın oldu ve bu hareket o bölgeyi de zorlar. Kiloyu şimdilik artırma.', { b: bolge(bolgeAgri) }) };
+  if (hepUst && kolay && 2 * adim <= kg * 0.1) return { kg: YUV(kg + 2 * adim), yon: 1, neden: t('Geçen sefer bütün setler {n} tekrara ulaştı ve planladığından çok tekrar kaldı. Kiloyu iki adım artır.', { n: x.t[1] }) };
+  if (hepUst) return { kg: YUV(kg + adim), yon: 1, neden: t('Geçen sefer bütün setler {n} tekrara ulaştı, kiloyu artır.', { n: x.t[1] }) };
+  if (kolay && !altta) return { kg: YUV(kg + adim), yon: 1, neden: t('Geçen sefer her sette planladığından çok tekrar kaldı: kilo hafif geldi. Bir adım artır.') };
+  if (plato(l)) {
+    // a stall with easy sets wants harder sets, not less weight
+    if (ortKal != null && ortKal >= 2.5) return { kg: YUV(kg), yon: 0, neden: t('Üç antrenmandır ilerleme yok ama setleri rahat bitiriyorsun. Kiloyu düşürme; setleri 1-2 tekrar kala bitirene kadar zorla.') };
+    // a stall at the weight of the last few sessions; once lighter, the weight climbs again by the rules above, never a second cut in a row
+    if (kg >= Math.max(...l.slice(-4, -1).map((p) => sayi(p.iyi.kg)))) return dus(0.9, t('Üç antrenmandır ilerleme yok. Kiloyu yüzde 10 düşür, tekrarları artırarak yeniden yüksel.'));
+  }
   return { kg: YUV(kg), yon: 0, neden: t('Kilo aynı. Hedef, her sete bir tekrar eklemek.') };
 }
 
@@ -180,6 +225,7 @@ export function ornek(prog, simdi) {
       g.push({
         t: pzt(simdi) - (w - 1) * 7 * GUN + ((d.gun ?? i * 2) - 7) * GUN + 18 * 3600000,
         ad: d.ad,
+        gun: i,
         not: n % 5 === 0 ? t('Uykum azdı, yine de hepsini yaptım.') : '',
         ornek: true,
         har: d.har.map((x, k) => {

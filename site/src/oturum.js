@@ -1,6 +1,6 @@
 /* The session: one move at a time, one set at a time, the rest clock, and the summary. */
 import { HAREKETLER as H, KAS } from './veri.js';
-import { dil, secenekler, gunAd } from './program.js';
+import { dil, secenekler, gunAd, doz, uygun } from './program.js';
 import { sonraki, birTM, cizgi, sayi, yapilan, setRekorMu } from './gelisim.js';
 import { $, $$, ek, kac, D, G, S, kapak, tkr, sakla, sv, git, sahneKur, sahneHtml, aciHtml, aciKur, tabaka, isik, yaz1, TIK } from './ortak.js';
 import { anlatim, oranHtml, acKas } from './ogren.js';
@@ -13,8 +13,10 @@ import { HAREKET } from './hareket.js';
 import { bilgi, kuralOzet, yzOzet, yzAcik, ozetHtml } from './yz.js';
 import { ritimKur, ritimDur, ritimDegis } from './ritim.js';
 import { siradaki, bitti as gunBitti } from './takvim.js';
+import { analiz, analizHtml } from './analiz.js';
 import { kartCiz, kartPaylas, KALIPLAR, kalipAd } from './kart.js';
-import { t, sayi as sayiYaz } from './dil.js';
+import { t, sayi as sayiYaz, DIL } from './dil.js';
+import { NEDEN, BOLGE, nedenAd, bolgeAd } from './atla.js';
 
 const ADIM = { bar: 2.5, dambil: 1, makine: 5, kablo: 2.5, vucut: 0, kettlebell: 2, bant: 1 };
 const yz = (n) => String(Math.round(n * 100) / 100).replace('.', ',');
@@ -82,10 +84,13 @@ function rekorKapat() {
   $('#rekor')?.remove();
 }
 const su = () => ot.har[ot.i];
-const bitti = (x) => x.set.length >= x.x.set;
+/* a move skipped today: {h, n, b} in ot.atla (kept apart from the move, so a swap keeps the skipped move's reason) */
+const atlandi = (x) => (ot.atla || []).find((a) => a.h === x.x.h);
+const bitti = (x) => !!atlandi(x) || x.set.length >= x.x.set;
 
 function harekete(i) {
   rekorKapat();
+  if (ot.i !== i) ot.sor = null; // the reps-left question belongs to the move it was asked on
   ot.i = i;
   giris = null;
   sakla();
@@ -99,12 +104,89 @@ function harekete(i) {
   if (innerWidth < 860) scrollTo(0, 0);
 }
 function listeAc() {
-  tabaka(gunAd(ot.ad), `<div class="secler">${ot.har.map((x, i) => `<button class="sec" data-i="${i}"${i === ot.i ? ' aria-current="true"' : ''}><span class="sec-say say">${bitti(x) ? TIK : `${x.set.length}/${x.x.set}`}</span><span><b>${t(H[x.x.h].ad)}</b><small>${tkr(x.x)} ${x.x.sure ? t('sn') : t('tekrar')}</small></span></button>`).join('')}</div><button class="dug ikn tam" data-bitir>${t('Antrenmanı bitir')}</button>`, (d, kapat) => {
+  tabaka(gunAd(ot.ad), `<div class="secler">${ot.har.map((x, i) => `<button class="sec" data-i="${i}"${i === ot.i ? ' aria-current="true"' : ''}><span class="sec-say say">${atlandi(x) ? '–' : bitti(x) ? TIK : `${x.set.length}/${x.x.set}`}</span><span><b>${t(H[x.x.h].ad)}</b><small>${atlandi(x) ? t('Atlandı: {n}', { n: nedenAd(atlandi(x).n) }) : `${tkr(x.x)} ${x.x.sure ? t('sn') : t('tekrar')}`}${x.x.ek ? ' · ' + t('Bugünlük') : ''}</small></span></button>`).join('')}</div><button class="dug ikn tam" data-ekle>${t('Bugünlük hareket ekle')}</button><button class="dug ikn tam" data-bitir>${t('Antrenmanı bitir')}</button>`, (d, kapat) => {
     $$('[data-i]', d).forEach((b) => (b.onclick = () => (kapat(), harekete(+b.dataset.i))));
+    $('[data-ekle]', d).onclick = () => {
+      kapat();
+      hareketEkle();
+    };
     $('[data-bitir]', d).onclick = () => {
       kapat();
       bitir();
     };
+  });
+}
+/* a move that comes (back) into the workout is not skipped */
+const temizle = (id) => ot.atla && (ot.atla = ot.atla.filter((a) => a.h !== id));
+/* a move for today only: the program stays as it is */
+function hareketEkle() {
+  const a = D.prog.a;
+  const l = Object.values(H)
+    .filter((h) => uygun(h, a) && !ot.har.some((y) => y.x.h === h.id))
+    .sort((x, y) => !!y.oku - !!x.oku || t(x.ad).localeCompare(t(y.ad), DIL));
+  secTabaka(t('Bugünlük hareket ekle'), l, (id) => {
+    temizle(id);
+    ot.har.push({ x: { h: id, ...doz(H[id], a, 1), ek: true }, set: [] });
+    harekete(ot.har.length - 1);
+  }, null, true);
+}
+/* skip a move: ask why; for pain, where, and offer a move that spares it; for busy equipment or doubt, another move */
+function atlaSor() {
+  const x = su();
+  const h = H[x.x.h];
+  const yaz = (n, b) => {
+    ot.atla = [...(ot.atla || []).filter((a) => a.h !== x.x.h), { h: x.x.h, n, ...(b ? { b } : {}) }];
+    ot.din = 0;
+    ot.sor = null;
+    sakla();
+  };
+  const sonra = () => {
+    const bir = ot.har.findIndex((y) => !bitti(y));
+    if (bir < 0) {
+      ciz(); // the skip shows even if the finish sheet is closed
+      return bitir();
+    }
+    harekete(bir);
+  };
+  tabaka(t('{ad} neden atlanıyor?', { ad: t(h.ad) }), `<div class="secler atla-l">${NEDEN.map(([k, ad]) => `<button class="sec" data-n="${k}"><span><b>${t(ad)}</b>${k === 'agri' ? `<small>${t('Normal kas yorgunluğu ya da hamlık için değil.')}</small>` : ''}</span></button>`).join('')}</div><p class="kck sol">${t('Nedeni, sonraki antrenmanların kilo önerisinde ve analizde kullanılır.')}</p>`, (d, kapat) => {
+    const yerine = (n, b) => {
+      const l = x.set.length ? [] : secenekler(x.x.h, D.prog.a, ot.har.map((y) => y.x.h)).filter((y) => !b || !(y.uzak || []).includes(b));
+      const govde = $('.tbk-ic', d);
+      const ust = n === 'agri' ? `<p class="onr"><b>${t('Dikkat')}</b>${t('Keskin, yayılan ya da artan ağrıda, uyuşma ya da şişlikte o bölgeyi zorlama. Ağrı bir haftadan uzun sürerse bir doktora ya da fizyoterapiste görün.')}</p>` : '';
+      $('.secler', govde).outerHTML = `${ust}<div class="kumanda dikey">${l.length ? `<button class="dug tam" data-yerine>${n === 'agri' ? t('Bölgeyi zorlamayan bir hareket seç') : t('Yerine başka hareket seç')}</button>` : ''}<button class="dug ikn tam" data-sadece>${t('Sadece atla')}</button></div>`;
+      ($('[data-yerine]', d) || $('[data-sadece]', d)).focus();
+      $('[data-sadece]', d).onclick = () => {
+        yaz(n, b);
+        kapat();
+        sonra();
+      };
+      if (l.length)
+        $('[data-yerine]', d).onclick = () => {
+          kapat();
+          secTabaka(t('{ad} yerine', { ad: t(h.ad) }), l, (id) => {
+            yaz(n, b);
+            temizle(id);
+            su().x = { ...x.x, h: id };
+            harekete(ot.i);
+          });
+        };
+    };
+    $$('[data-n]', d).forEach((b) => {
+      b.onclick = () => {
+        const n = b.dataset.n;
+        if (n === 'agri') {
+          $('.secler', d).innerHTML = BOLGE.map(([k, ad]) => `<button class="sec" data-b="${k}"><span><b>${t(ad)}</b></span></button>`).join('');
+          $('.tbk-ust h2', d).textContent = t('Nerende ağrı var?');
+          $$('[data-b]', d).forEach((c) => (c.onclick = () => yerine('agri', c.dataset.b)));
+          $('[data-b]', d).focus();
+          return;
+        }
+        if (n === 'alet' || n === 'bilmiyorum') return yerine(n);
+        yaz(n);
+        kapat();
+        sonra();
+      };
+    });
   });
 }
 /* what the next set starts from */
@@ -112,7 +194,7 @@ function onerisi() {
   const { x, set } = su();
   const h = H[x.h];
   if (giris) return giris;
-  const o = sonraki(D.gecmis, x);
+  const o = sonraki(D.gecmis, x, ot.bas);
   const once = set[set.length - 1];
   return (giris = { kg: once ? once.kg : o ? o.kg : D.ilkKg?.[x.h] ?? '', t: once ? once.t : String(x.t[1]), o, kgli: h.alet !== 'vucut' });
 }
@@ -123,12 +205,14 @@ function ciz() {
   const g = onerisi();
   const l = cizgi(D.gecmis, x.h);
   const son = l[l.length - 1];
-  const o = sonraki(D.gecmis, x);
-  $('#cubuk').innerHTML = ot.har.map((y, i) => `<button data-i="${i}" aria-label="${t('{n}. hareket, {ad}', { n: i + 1, ad: t(H[y.x.h].ad) })}" ${i === ot.i ? 'aria-current="step"' : ''}><i style="--d:${Math.min(1, y.set.length / y.x.set)}"></i></button>`).join('');
+  const o = sonraki(D.gecmis, x, ot.bas);
+  const atl = atlandi(su());
+  $('#cubuk').innerHTML = ot.har.map((y, i) => `<button data-i="${i}" aria-label="${t('{n}. hareket, {ad}', { n: i + 1, ad: t(H[y.x.h].ad) })}${atlandi(y) ? ', ' + t('Atlandı') : ''}" ${i === ot.i ? 'aria-current="step"' : ''}${atlandi(y) ? ' class="atl"' : ''}><i style="--d:${Math.min(1, y.set.length / y.x.set)}"></i></button>`).join('');
   $$('#cubuk button').forEach((b) => (b.onclick = () => harekete(+b.dataset.i)));
   const not = D.hnot[x.h];
   $('#govde').innerHTML = `
-    <div class="blok" style="gap:4px"><h1>${t(h.ad)}</h1><p class="sol">${dil(x, s)}</p></div>
+    <div class="blok" style="gap:4px"><h1>${t(h.ad)}${x.ek ? ` <span class="yz-rozet">${t('Bugünlük')}</span>` : ''}</h1><p class="sol">${dil(x, s)}</p></div>
+    ${atl ? `<p class="onr atl-not"><b>${t('Atlandı')}</b>${nedenAd(atl.n)}${atl.b ? ', ' + bolgeAd(atl.b).toLocaleLowerCase(DIL) : ''}. <button class="cip" id="atla-geri" aria-label="${t('Atlamayı geri al')}">${t('Geri al')}</button></p>` : ''}
     ${rekorYazi ? `<p class="rekor" id="rekor" role="status">${rekorYazi}</p>` : ''}
     <div class="otr-set"><div class="otr-bas" aria-hidden="true"><span>${t('Set')}</span><span>${t('Geçen')}</span><span>${t('Bugün')}</span><span></span></div>${Array.from({ length: Math.max(x.set, set.length) }, (_, j) => {
       const y = set[j];
@@ -142,7 +226,7 @@ function ciz() {
     ${!set.length ? isinmaHtml(x.h, o?.kg || g.kg) : ''}
     ${x.not ? `<p class="onr"><b>${t('Programdaki not')}</b>${kac(t(x.not))}</p>` : ''}
     ${not ? `<p class="onr"><b>${t('Notun')}</b>${kac(not)}</p>` : ''}
-    <div class="kumanda"><button class="cip" id="nasil">${h.metin ? t('Nasıl yapılır') : t('Kaslar')}</button><button class="cip" id="degis"${set.length ? ' disabled' : ''}>${t('Değiştir')}</button><button class="cip" id="not">${not ? t('Notu düzenle') : t('Not ekle')}</button>${h.oku && HAREKET[h.id]?.tempo ? `<button class="cip" id="ritim" aria-pressed="${!!D.ritim}">${t('Sesli ritim')}</button>` : ''}${bitti(su()) ? `<button class="cip" id="fazla">${t('Bir set daha')}</button>` : ''}</div>`;
+    <div class="kumanda"><button class="cip" id="nasil">${h.metin ? t('Nasıl yapılır') : t('Kaslar')}</button><button class="cip" id="degis"${set.length ? ' disabled' : ''}>${t('Değiştir')}</button>${!bitti(su()) ? `<button class="cip" id="atla">${t('Atla')}</button>` : ''}<button class="cip" id="not">${not ? t('Notu düzenle') : t('Not ekle')}</button>${h.oku && HAREKET[h.id]?.tempo ? `<button class="cip" id="ritim" aria-pressed="${!!D.ritim}">${t('Sesli ritim')}</button>` : ''}${bitti(su()) && !atl ? `<button class="cip" id="fazla">${t('Bir set daha')}</button>` : ''}</div>`;
   $$('[data-geri]').forEach((b) => {
     b.onclick = () => {
       const [y] = set.splice(+b.dataset.geri, 1);
@@ -154,10 +238,30 @@ function ciz() {
     };
   });
   $('#nasil').onclick = () => tabaka(t(h.ad), `<div class="ekran">${oranHtml(h)}${h.metin ? anlatim(h) : ''}</div>`);
+  /* a move added for today can also be taken out again */
+  const cikar =
+    x.ek && ot.har.length > 1
+      ? () => {
+          temizle(x.h);
+          ot.har.splice(ot.i, 1);
+          harekete(Math.min(ot.i, ot.har.length - 1));
+        }
+      : null;
   $('#degis').onclick = () => secTabaka(t('{ad} yerine', { ad: t(h.ad) }), secenekler(x.h, D.prog.a, ot.har.map((y) => y.x.h)), (id) => {
+    temizle(id);
     su().x = { ...x, h: id };
     harekete(ot.i);
-  });
+  }, cikar);
+  const at = $('#atla');
+  if (at) at.onclick = atlaSor;
+  const ag = $('#atla-geri');
+  if (ag)
+    ag.onclick = () => {
+      ot.atla = ot.atla.filter((a) => a.h !== x.h);
+      sakla();
+      ciz();
+      ($('#atla') || $('#bit'))?.focus();
+    };
   $('#not').onclick = () => tabaka(t('Bu hareket için not'), `<textarea id="nt" rows="3" maxlength="200" placeholder="${t('Koltuk 4. delik, dar tutuş')}">${kac(not || '')}</textarea><button class="dug tam" data-k>${t('Kaydet')}</button><p class="kck sol">${t('Her antrenmanda bu harekette görünür.')}</p>`, (d, kapat) => {
     $('[data-k]', d).onclick = () => {
       D.hnot[x.h] = $('#nt', d).value.trim();
@@ -186,7 +290,7 @@ function altCiz() {
   const son = ot.i === ot.har.length - 1;
   const bir = ot.har.findIndex((y, i) => !bitti(y) && i !== ot.i);
   if (ot.din || bitti(su())) {
-    const soru = ot.sor && !x.sure;
+    const soru = ot.sor && !x.sure && set.length;
     const ileri = !bitti(su()) ? t('Sıradaki set') : bir < 0 ? t('Antrenmanı bitir') : t('Sıradaki: {ad}', { ad: t(H[ot.har[bir].x.h].ad) });
     alt.innerHTML = `${soru ? `<div class="kal" role="group" aria-label="${t('Kaç tekrar daha yapabilirdin?')}"><span>${sv() === 3 ? 'RIR' : t('Kaç tekrar daha yapabilirdin?')}</span><div>${[0, 1, 2, 3, 4].map((n) => `<button data-kal="${n}" aria-pressed="${set[set.length - 1]?.kal === n}">${n === 4 ? '4+' : n}</button>`).join('')}</div></div>` : ''}
       ${ot.din ? `<div class="dinlen"><b class="say" id="din"></b><span class="dinlen-cubuk"><i id="din-c"></i></span><button class="cip" id="art">${t('+30 sn')}</button></div>` : ''}
@@ -281,7 +385,7 @@ function tik() {
 }
 
 function bitir() {
-  const har = ot.har.filter((x) => x.set.length).map((x) => ({ h: x.x.h, set: x.set }));
+  const har = ot.har.filter((x) => x.set.length).map((x) => ({ h: x.x.h, set: x.set, ...(x.x.ek ? { ek: true } : {}) }));
   if (!har.length) {
     tabaka(t('Henüz set yok'), `<p>${t('Antrenmanı kaydetmek için en az bir set bitir. Vazgeçtiysen çıkabilirsin.')}</p><button class="dug tam" data-c>${t('Antrenmandan vazgeç')}</button>`, (d, kapat) => {
       $('[data-c]', d).onclick = () => {
@@ -294,6 +398,7 @@ function bitir() {
     return;
   }
   const kayit = { t: ot.bas, sn: Math.min(4 * 3600, Math.round((Date.now() - ot.bas) / 1000)), ad: ot.ad, gun: ot.gun, not: '', har };
+  if (ot.atla?.length) kayit.atla = ot.atla;
   kayit.rekor = har
     .map((x) => {
       const l = cizgi(D.gecmis, x.h);
@@ -327,6 +432,7 @@ export function ozet() {
       <div class="kutular"><div><b class="say">${sets}</b><span>${t('set')}</span></div><div><b class="say">${Math.max(1, Math.round((o.sn || 60) / 60))}</b><span>${t('dakika')}</span></div>${ton ? `<div><b class="say">${sayiYaz(Math.round(ton))}</b><span>${t('kg toplam yük')}</span></div>` : ''}</div>
       ${o.rekor?.length ? `<div class="blok"><h2>${t('Yeni rekor')}</h2>${o.rekor.map((r) => `<p class="onr art"><b>${t(H[r.h].ad)}</b><span class="say">${r.kg ? r.kg + ' kg × ' : ''}${r.t}</span></p>`).join('')}</div>` : ''}
       ${ozetHtml(o.yz || kuralOzet(bilgiO), !!o.yz)}
+      ${analizHtml(analiz(o, D.gecmis, D.prog))}
       <div class="blok"><h2>${t('Bugün çalışan kaslar')}</h2><div class="oran">${l.map(([i, v]) => `<div class="${v === en ? 'ana' : ''}"><b>${t(KAS[i])}</b><span><i style="width:${(v / en) * 100}%"></i></span><span class="sol kck say">${t('{n} set', { n: yaz1(v) })}</span></div>`).join('')}</div></div>
       <label class="blok"><h2>${t('Not')}</h2><textarea id="onot" rows="3" maxlength="400" placeholder="${t('Nasıl geçti? Uyku, ağrı, enerji')}">${kac(o.not)}</textarea></label>
       <div class="kumanda"><button class="dug" id="paylas">${t('Kartını paylaş')}</button><a class="dug ikn" href="#gelisim">${t('Gelişimi gör')}</a><a class="dug ikn" href="#bugun">${t('Bitti')}</a></div></div></div></section>`;

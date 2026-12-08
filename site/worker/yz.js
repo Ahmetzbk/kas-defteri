@@ -114,6 +114,7 @@ Write a short debrief in the language you are told to use, in the informal secon
 - iyi: 1 to 3 things that went well, each one sentence with a number from the facts.
 - eksik: 0 to 3 things that were missing or weak (skipped moves or sets, reps under the range, a group neglected this fortnight). Empty if nothing.
 - sonraki: 1 to 3 concrete steps for the next session, using the app's suggestion where there is one (kg and reps).
+Skipped moves carry the reason the lifter gave; a move skipped for pain (agri_ile_atlanan) goes under eksik with the advice to see a doctor or physiotherapist if it lasts, never a diagnosis. Moves marked bugunluk_eklendi were added for that day only.
 Use only the facts given; never invent numbers, injuries or advice on food or medicine. Use move names exactly as given. No emoji, no exclamation marks in a row, no headings, no markdown.`;
 
 const FOTO_SEMA = {
