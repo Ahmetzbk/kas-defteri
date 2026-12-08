@@ -82,8 +82,8 @@ export class Maskot {
       g.addGroup(s, n, i);
       const kil = this.kil && m === 'ten';
       const mt =
-        this.kil && (ad === 'sort' || ad === 'sortic')
-          ? new T.MeshStandardMaterial({ color: 0x1b1d20, roughness: 0.82 })
+        this.kil && /^(sort|sortic|ust|kemer|biye)$/.test(ad)
+          ? new T.MeshStandardMaterial({ color: ad === 'biye' ? 0x44474d : 0x1b1d20, roughness: 0.82 }) // plain black wear, a grey piping: red is kept for the muscles
           : new T.MeshStandardMaterial({ vertexColors: true, ...MALZ[m], ...(m === 'ten' && doku) });
       if (this.kil && /^(logo|bileklik)/.test(ad)) mt.visible = false;
       /* a working muscle lights up: two numbers per vertex (main muscle, helper muscle), one strength for the whole figure.

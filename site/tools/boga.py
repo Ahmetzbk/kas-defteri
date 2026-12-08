@@ -387,13 +387,16 @@ zb = V[:, 2][tris].min(1)
 hide = (yb.min(1) > 6.7) | ((yb.max(1) > 6.9) & (zb > 0.75)) | ((yb.min(1) > -0.35) & (yb.max(1) < 1.7) & (kb < 0.05)) | (yb.max(1) < gy + 0.65)
 
 
+ALT = 4.0  # the top's lower edge: a short crop, so the abs show (it was 3.30)
+
+
 def ust(P, aw):
     """the sports top's cut: below 0 inside it"""
     ax3, y3 = np.abs(P[..., 0]), P[..., 1]
     onde = st(-0.2, 0.3, P[..., 2])
     yaka = np.interp(y3, [5.30, 5.50, 5.80, 6.05, 6.4], [-0.3, 0.45, 0.66, 0.90, 1.20]) * onde + np.interp(y3, [5.5, 5.70, 5.9, 6.05, 6.4], [-0.3, 0.45, 0.70, 0.90, 1.20]) * (1 - onde)  # the neck's half width
     kol = np.interp(y3, [4.4, 4.8, 5.5, 6.3], [3.0, 1.72, 1.58, 1.70])  # the arm holes
-    return np.maximum(np.maximum(3.30 - y3, yaka - ax3), np.maximum(ax3 - kol, (aw - 0.45) * 1.2))
+    return np.maximum(np.maximum(ALT - y3, yaka - ax3), np.maximum(ax3 - kol, (aw - 0.45) * 1.2))
 
 
 if KIZ:  # no skin under the clothes
