@@ -11,7 +11,7 @@ import { t, tarih, sayi as sayiYaz } from './dil.js';
 const G = 1080;
 const Y = 1920;
 const YAZI = '-apple-system, BlinkMacSystemFont, system-ui, "Segoe UI", Roboto, "Helvetica Neue", sans-serif';
-const MARKA = 'Kas Defteri';
+const MARKA = t('Kas Defteri'); // Boga outside Turkish
 export const KALIPLAR = ['sahne', 'harita', 'seffaf'];
 export const kalipAd = (k) => ({ sahne: t('Sahne'), harita: t('Kas haritası'), seffaf: t('Şeffaf') })[k];
 

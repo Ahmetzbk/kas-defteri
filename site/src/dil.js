@@ -58,6 +58,12 @@ export function dilKoy(k) {
 export function sayfaCevir(kok = document) {
   document.documentElement.lang = DIL;
   if (DIL === 'tr') return;
+  if (kok === document) {
+    /* the app's name outside Turkish: Boga (the tab, the home-screen name and the install manifest) */
+    document.title = t('Kas Defteri');
+    document.querySelector('meta[name="apple-mobile-web-app-title"]')?.setAttribute('content', t('Kas Defteri'));
+    document.querySelector('link[rel="manifest"]')?.setAttribute('href', '/manifest-en.webmanifest');
+  }
   kok.querySelectorAll('[data-t]').forEach((x) => {
     const n = [...x.childNodes].reverse().find((c) => c.nodeType === 3 && c.textContent.trim());
     if (n) n.textContent = t(n.textContent.trim());

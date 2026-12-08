@@ -111,6 +111,19 @@ yaz('manifest.webmanifest', json.dumps({
     'icons': [{'src': '/simge/icon-192.png', 'sizes': '192x192', 'type': 'image/png', 'purpose': 'any'}, {'src': '/simge/icon-512.png', 'sizes': '512x512', 'type': 'image/png', 'purpose': 'any'},
               {'src': '/simge/icon-512.png', 'sizes': '512x512', 'type': 'image/png', 'purpose': 'maskable'}],
 }, ensure_ascii=False, indent=1) + '\n')
+# outside Turkish the app is called Boga: src/dil.js points the page at this manifest
+AD_EN = 'Boga'
+yaz('manifest-en.webmanifest', json.dumps({
+    'id': '/', 'name': AD_EN, 'short_name': AD_EN, 'description': 'Boga builds a training program that fits you, shows every move on a 3D model and keeps your progress. Beta.',
+    'lang': 'en', 'dir': 'ltr', 'start_url': '/#bugun', 'scope': '/', 'display': 'standalone',
+    'orientation': 'portrait', 'categories': ['health', 'fitness', 'sports'],
+    'shortcuts': [{'name': 'Start workout', 'short_name': 'Start', 'url': '/#antrenman', 'icons': [{'src': '/simge/icon-192.png', 'sizes': '192x192'}]},
+                  {'name': 'Progress', 'url': '/#gelisim', 'icons': [{'src': '/simge/icon-192.png', 'sizes': '192x192'}]},
+                  {'name': 'Exercises', 'url': '/#ogren', 'icons': [{'src': '/simge/icon-192.png', 'sizes': '192x192'}]}],
+    'background_color': '#f2f2f7', 'theme_color': '#f2f2f7',
+    'icons': [{'src': '/simge/icon-192.png', 'sizes': '192x192', 'type': 'image/png', 'purpose': 'any'}, {'src': '/simge/icon-512.png', 'sizes': '512x512', 'type': 'image/png', 'purpose': 'any'},
+              {'src': '/simge/icon-512.png', 'sizes': '512x512', 'type': 'image/png', 'purpose': 'maskable'}],
+}, ensure_ascii=False, indent=1) + '\n')
 
 # 5. headers (Cloudflare reads dist/_headers for the static files)
 KISA = 'Cache-Control: public, max-age=300, must-revalidate'
