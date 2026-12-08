@@ -457,18 +457,23 @@ export default {
       m.don('spine02', kar(-1, -3, d));
       ayakta(m, m.kiz ? 1.5 : 1.85, 10, 0);
       kurek(m, kar(14, 6, d), 0);
-      /* hands cupped under the top head: up over the head, or down behind it */
-      const S = omuz(m, '.L');
+      /* hands cupped under the top head. The upper arms stay up beside the head (the elbows at E); only the forearms
+         move, opening from behind the head up over it (220 -> 82 degrees in the side plane) */
       const [l1, l2] = kol(m);
-      const hy = m.dp('head').y;
-      const up = V(0, S.y + (l1 + l2 + 0.6) * 0.985, 0.25);
-      const dn = V(0, hy - 1.15, m.kiz ? -2.15 : -2.35);
-      const p0 = up.clone().lerp(dn, yum(d));
-      p0.y = kar(up.y, dn.y, d);
+      const ps = kar(82, 220, yum(d)) * D; // d = 0 is the top here (this move is posed reversed)
       const hx = 0.62;
+      const Lr = l2 + kar(0.75, 0.55, d);
+      const p0 = V(0, 0, 0);
       for (const [q, s] of IKI) {
-        m.tut(q, p0.clone().add(V(hx * s, 0, 0)), V(s, 0, 0), V(0, 0.35, -1), V(0.5 * s, 1, kar(0.1, 0.5, d))); // palms up under the plate, fingers back
+        const S = omuz(m, q);
+        const E = S.clone().addScaledVector(V(-0.32 * s, 0.94, 0.12).normalize(), l1);
+        const dx = hx * s - E.x;
+        const Ls = Math.sqrt(Math.max(0.1, Lr * Lr - dx * dx));
+        const G = V(hx * s, E.y + Math.sin(ps) * Ls, E.z + Math.cos(ps) * Ls);
+        m.tut(q, G, V(s, 0, 0), V(0, 0.35, -1), E.clone().sub(S.clone().add(G).multiplyScalar(0.5))); // palms up under the plate, fingers back
+        p0.add(G.clone().multiplyScalar(0.5));
       }
+      p0.x = 0;
       m.yumruk(0.55);
       bakis(m, kar(0, 2, d));
       e.ds.position.set(0, p0.y - 0.45, p0.z);

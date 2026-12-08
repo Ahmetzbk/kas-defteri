@@ -692,7 +692,7 @@ const bayes_curl = {
     kurek(m, -2, 6);
     const S = omuz(m, '.L');
     const b = 40 * D;
-    const a = kar(-28, 112, d) * D;
+    const a = kar(-28, 102, d) * D; // the top stops short of a full fold (the elbow bent ~145, not 157)
     const yon = V(0, -Math.cos(a), Math.sin(a));
     const { p } = elGrip(m, S, V(0.1, -Math.cos(b), -Math.sin(b)), yon, 0.8);
     m.tut('.L', p, V(-0.12 * (1 - d), 0, -1), yon, V(0.5, -0.2, -1));
@@ -1044,14 +1044,16 @@ const tri_m = {
     const S0 = omuz(m, '.L');
     IKI.forEach(([q, sg], i) => {
       const S = omuz(m, q);
-      const { E, p } = elGrip(m, S, ua.clone().add(V(0.05 * sg, 0, 0)), yon, 0.8);
+      const { E, p } = elGrip(m, S, ua.clone().add(V(-0.1 * sg, 0, 0)), yon, 0.8);
       p.x = 1.6 * sg;
-      m.tut(q, p, V(0, -1, 0), yon, V(0.4 * sg, -0.2, -1));
+      /* the upper arm stays on the pad: the elbow aimed at E, off the line shoulder-grip */
+      m.tut(q, p, V(0, -1, 0), yon, E.clone().sub(S.clone().add(p).multiplyScalar(0.5)));
       levPoz(e, i, sg, V(0, E.y, E.z), p, 1.6, 'v');
     });
     m.yumruk(1);
-    const a = S0.clone().addScaledVector(ua, -0.2).addScaledVector(nu, -1.15);
-    const b = S0.clone().addScaledVector(ua, l1 + 1.6).addScaledVector(nu, -1.15);
+    const a = S0.clone().addScaledVector(ua, 0.5).addScaledVector(nu, -0.55);
+    const b = S0.clone().addScaledVector(ua, l1 + 1.6).addScaledVector(nu, -0.55);
+    a.x = b.x = 0; // the pad is centred on the body, under the upper arms
     yasla(e.pad, a, b, nu.clone().negate(), 0.9);
     bagla(e.ppost, b.clone().addScaledVector(nu, -0.9), V(0, e.z0 + 0.1, b.z + 1.2));
     bakis(m, 4);
