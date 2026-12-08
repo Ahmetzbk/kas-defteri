@@ -4,6 +4,10 @@ import { yedekHtml, yedekKur } from './yedek.js';
 import { kurulumHtml, kurulumKur } from './uygulama.js';
 import { hesapOzetHtml, girdi } from './hesap.js';
 import { t, DIL, DILLER, dilKoy } from './dil.js';
+import { tenKoy } from './maskot.js';
+
+/* the figure's skin tone: the swatch colours as they look on the stage */
+const TONLAR = () => [['acik', t('Açık'), '#e8b996'], ['', t('Buğday'), '#c98a5c'], ['esmer', t('Esmer'), '#8d5a3e'], ['koyu', t('Koyu'), '#55331f']];
 
 const SEV = () => [[1, t('Yeni')], [2, t('Orta')], [3, t('İleri')]];
 /* light or dark: the phone's own by default; a pick is kept on this device (read before the first paint in index.html) */
@@ -27,6 +31,7 @@ export function benAc(degisti) {
   const s = D.prog?.a.seviye || D.cevap.seviye;
   tabaka(t('Profil'), `
     <div class="ben-iki" role="group" aria-label="${t('Hareketi gösteren')}">${[['boga', 'Boğaç'], ['kiz', 'Selcen']].map(([k, x]) => `<button id="kim-${k}" data-kim="${k}" aria-pressed="${D.kim === k}"><img src="${kapak('durus', k)}" alt="" width="420" height="420">${x}</button>`).join('')}</div>
+    <div class="blok" style="gap:6px"><h3>${t('Ten rengi')}</h3><div class="ikili ten-sec" role="group" aria-label="${t('Ten rengi')}">${TONLAR().map(([k, x, r]) => `<button data-ten="${k}" aria-pressed="${(D.ten || '') === k}"><i style="background:${r}"></i>${x}</button>`).join('')}</div></div>
     <div class="blok" style="gap:6px"><h3>${t('Anlatım ve öneri düzeyi')}</h3><div class="ikili" role="group" aria-label="${t('Düzey')}">${SEV().map(([n, x]) => `<button data-sev="${n}" aria-pressed="${s === n}">${x}</button>`).join('')}</div><p class="kck sol">${t('Programını değiştirmez, dili ve gösterilen ayrıntıyı değiştirir.')}</p></div>
     <div class="blok" style="gap:6px"><h3>${t('Dil')}</h3><label class="sec-kutu"><select id="dil" aria-label="${t('Dil')}">${DILLER.map(([k, x]) => `<option value="${k}"${k === DIL ? ' selected' : ''}>${x}</option>`).join('')}</select></label></div>
     <div class="blok" style="gap:6px"><h3>${t('Görünüm')}</h3><div class="ikili" role="group" aria-label="${t('Görünüm')}">${TEMA().map(([k, x]) => `<button data-tema="${k}" aria-pressed="${temaOku() === k}">${x}</button>`).join('')}</div></div>
@@ -53,6 +58,14 @@ export function benAc(degisti) {
         sakla();
         $$('[data-sev]', d).forEach((x) => x.setAttribute('aria-pressed', x === b));
         degisti();
+      };
+    });
+    $$('[data-ten]', d).forEach((b) => {
+      b.onclick = () => {
+        D.ten = b.dataset.ten;
+        sakla();
+        tenKoy(D.ten);
+        $$('[data-ten]', d).forEach((x) => x.setAttribute('aria-pressed', x === b));
       };
     });
     $('#dil', d).onchange = (e) => dilKoy(e.target.value);

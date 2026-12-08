@@ -1,6 +1,9 @@
 /* Skipping a move, a move for today, the weight rules and the analysis after a workout (src/atla.js, src/oturum.js, src/gelisim.js, src/analiz.js, src/bugun.js). */
 export default {
   en: {
+    'Ten rengi': 'Skin tone',
+    'Buğday': 'Medium',
+    'Esmer': 'Brown',
     'Yarıda bırakıldı': 'Stopped partway',
     'İlerledi': 'Improved',
     'Aynı': 'Same',
@@ -67,6 +70,9 @@ export default {
     'Başka bir yer': 'Somewhere else',
   },
   es: {
+    'Ten rengi': 'Tono de piel',
+    'Buğday': 'Medio',
+    'Esmer': 'Moreno',
     'Yarıda bırakıldı': 'Interrumpido a medias',
     'İlerledi': 'Mejoró',
     'Aynı': 'Igual',
@@ -133,6 +139,9 @@ export default {
     'Başka bir yer': 'Otro sitio',
   },
   de: {
+    'Ten rengi': 'Hautton',
+    'Buğday': 'Mittel',
+    'Esmer': 'Braun',
     'Yarıda bırakıldı': 'Vorzeitig beendet',
     'İlerledi': 'Verbessert',
     'Aynı': 'Gleich',
@@ -199,6 +208,9 @@ export default {
     'Başka bir yer': 'Eine andere Stelle',
   },
   pt: {
+    'Ten rengi': 'Tom de pele',
+    'Buğday': 'Médio',
+    'Esmer': 'Moreno',
     'Yarıda bırakıldı': 'Interrompido no meio',
     'İlerledi': 'Melhorou',
     'Aynı': 'Igual',
@@ -265,6 +277,9 @@ export default {
     'Başka bir yer': 'Outro lugar',
   },
   fr: {
+    'Ten rengi': 'Teint',
+    'Buğday': 'Moyen',
+    'Esmer': 'Mat',
     'Yarıda bırakıldı': 'Arrêté en cours de route',
     'İlerledi': 'En progrès',
     'Aynı': 'Pareil',

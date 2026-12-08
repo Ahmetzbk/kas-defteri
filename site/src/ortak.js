@@ -1,6 +1,7 @@
 /* Shared by the screens: what is remembered, the one stage, the sheet from below, the small pieces, the line chart. */
 import { HAREKETLER as H, GRUP, KAS } from './veri.js';
 import { sahne } from './sahne.js';
+import { tenKoy } from './maskot.js';
 import { t, sayi, tarih as tarihD, DIL, YER } from './dil.js';
 
 export const $ = (s, k = document) => k.querySelector(s);
@@ -82,6 +83,7 @@ export function sahneKur(yer, id, pay, bosKas = 0, ayir = false, etkSay = 0) {
   if (af) yer.style.setProperty('--us', af.offsetTop + af.offsetHeight - 4 + 'px');
   try {
     S ??= sahne(cv);
+    tenKoy(D.ten);
   } catch {
     $('.bilgi', yer)?.replaceChildren(t('Bu cihazda 3B açılamadı, resim gösteriliyor.'));
     return null;

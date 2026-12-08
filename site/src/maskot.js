@@ -45,6 +45,12 @@ export async function yukle(url) {
   return new Maskot(j, g, { map: ten, bumpMap: kab }, dikis);
 }
 
+/* skin tones to pick from: a tint over the drawn skin (linear colour), so its shading stays; '' = as drawn */
+export const TENLER = { acik: [1.3, 1.5, 1.85], '': [1, 1, 1], esmer: [0.58, 0.45, 0.38], koyu: [0.21, 0.15, 0.13] };
+const TEN = { value: new T.Vector3(1, 1, 1) };
+export function tenKoy(k) {
+  TEN.value.set(...(TENLER[k] || TENLER['']));
+}
 const MALZ = {
   kurk: { roughness: 0.85 },
   boynuz: { roughness: 0.4 },
@@ -55,7 +61,7 @@ const MALZ = {
 export class Maskot {
   constructor(j, g, doku, dikis = null) {
     this.j = j;
-    this.kil = !!dikis; // the clay look: grey skin with the muscles' seams, black shorts, no wristbands or logos
+    this.kil = !!dikis; // the plain look: the muscles' seams on the skin, black shorts, no wristbands or logos
     this.kiz = !!j.goz.kirpik;
     this.guc = { value: 0 };
     this.kok = new T.Group();
@@ -84,21 +90,29 @@ export class Maskot {
          The edges are made crisp and get a dark line, so the shape of each muscle reads; helpers are orange. */
       mt.onBeforeCompile = (sh) => {
         sh.uniforms.guc = this.guc;
+        if (m === 'ten') sh.uniforms.ten = TEN;
         if (kil) sh.uniforms.dikis = { value: dikis };
         sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 isik;\nvarying vec2 vIsik;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvIsik = isik;');
         sh.fragmentShader = sh.fragmentShader
-          .replace('#include <common>', '#include <common>\nuniform float guc;\nvarying vec2 vIsik;' + (kil ? '\nuniform sampler2D dikis;' : ''))
+          .replace('#include <common>', '#include <common>\nuniform float guc;\nvarying vec2 vIsik;' + (kil ? '\nuniform sampler2D dikis;' : '') + (m === 'ten' ? '\nuniform vec3 ten;' : ''))
           .replace(
             '#include <color_fragment>',
             `#include <color_fragment>
 ${
   kil
-    ? `/* clay: the skin turns a warm light grey keeping the texture's shading; the dark fur at the neck stays brown */
+    ? `/* the muscles' seams on the skin; the dark fur at the neck gets none */
 float lum = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
 float kurk = smoothstep(0.2, 0.11, lum);
-diffuseColor.rgb = mix(vec3(0.46, 0.44, 0.41) * clamp(0.82 + 0.5 * (lum - 0.37), 0.7, 1.1), diffuseColor.rgb, kurk);
 float dk = texture2D(dikis, vMapUv).r * (1.0 - kurk);`
     : 'float dk = 0.0;'
+}
+${
+  m === 'ten'
+    ? `/* the picked skin tone (the fur stays as drawn) */
+float lumT = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
+float satT = max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b)) - min(diffuseColor.r, min(diffuseColor.g, diffuseColor.b));
+diffuseColor.rgb *= mix(vec3(1.0), ten, (1.0 - smoothstep(0.2, 0.11, lumT)) * smoothstep(0.05, 0.14, satT)); // not the fur, not the white socks`
+    : ''
 }
 float ana = smoothstep(0.1, 0.34, vIsik.x) * guc;
 float yar = smoothstep(0.1, 0.34, vIsik.y) * guc * (1.0 - ana);
