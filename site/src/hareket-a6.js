@@ -611,22 +611,24 @@ const cable_preacher = {
     const [l1, l2] = kol(m);
     const nu = V(0, Math.sin(au), Math.cos(au));
     const ua = V(0, -Math.cos(au), Math.sin(au));
-    const af = au + kar(14, 118, d) * D;
+    const af = au + kar(14, 104, d) * D;
     const yon = V(0, -Math.cos(af), Math.sin(af));
     let G = null;
     IKI.forEach(([q, s]) => {
       const S = omuz(m, q);
-      const { p } = elGrip(m, S, ua.clone().add(V(0.03 * s, 0, 0)), yon, 1.05);
+      const { p, E } = elGrip(m, S, ua.clone().add(V(-0.12 * s, 0, 0)), yon, 1.05);
       p.x = 1.5 * s;
-      m.tut(q, p, V(-s, 0, 0), yon, V(0.3 * s, -0.2, -1));
+      /* the elbow stays on the pad: aim it at E, off the line shoulder-grip */
+      m.tut(q, p, V(-s, 0, 0), yon, E.clone().sub(S.clone().add(p).multiplyScalar(0.5)));
       G = p;
     });
     m.yumruk(1);
     bakis(m, -8);
     /* the slanted pad under the upper arms, on two legs */
     const S = omuz(m, '.L');
-    const a = S.clone().addScaledVector(ua, -0.2).addScaledVector(nu, -1.15);
-    const b = S.clone().addScaledVector(ua, l1 + 1.6).addScaledVector(nu, -1.15);
+    const a = S.clone().addScaledVector(ua, 0.5).addScaledVector(nu, -0.55);
+    const b = S.clone().addScaledVector(ua, l1 + 1.6).addScaledVector(nu, -0.55);
+    a.x = b.x = 0; // the pad is centred on the body, not on the left shoulder
     e.pad.scale.set(1, 1, 1);
     yasla(e.pad, a, b, nu.clone().negate(), 0.9);
     bagla(e.post[0], b.clone().addScaledVector(nu, -0.9), V(0, e.z0 + 0.1, b.z + 1.4));

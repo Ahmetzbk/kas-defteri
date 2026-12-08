@@ -921,8 +921,9 @@ function kesme(hp, yuksek) {
       const C = S.clone().add(S2).multiplyScalar(0.5);
       const L = boy(m) * 0.95 + 0.6;
       /* the hands' path: high on the tower's side to low outside the far knee, or the other way */
-      const p0 = V(-3.6, C.y + (yuksek ? 2.6 : -4.4), C.z + 1.6);
-      const p1 = V(3.6, C.y + (yuksek ? -4.6 : 2.6), C.z + 1.4);
+      /* high, the arms stay long and in front, outside the shoulder (never across the face) */
+      const p0 = V(yuksek ? -4.0 : -3.6, C.y + (yuksek ? 2.0 : -4.4), C.z + (yuksek ? 3.4 : 1.6));
+      const p1 = V(yuksek ? 3.6 : 4.0, C.y + (yuksek ? -4.6 : 2.0), C.z + (yuksek ? 1.4 : 3.4));
       const G = p0.clone().lerp(p1, dd);
       const v = G.clone().sub(C);
       if (v.length() > L) G.copy(C).addScaledVector(v.normalize(), L);

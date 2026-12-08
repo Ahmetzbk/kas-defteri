@@ -431,7 +431,7 @@ export default {
       b = m.tasi('spine01', 0, 5.8, m.kiz ? 1.95 : 2.2);
       for (const [q, s] of IKI) m.bacak(q, V((m.kiz ? 1.95 : 2.2) * s, ayakY(m), ayz), V(kar(0.25, 0.52, d) * s, 0, 1), 17 * s * D);
       kurek(m, 6, 4);
-      for (const [q, s] of IKI) m.tut(q, b.clone().add(V((m.kiz ? 1.8 : 2.3) * s, -0.35, 0.45)), V(s, 0, 0), V(0, 0.3, -1), V(0.3 * s, 0.5, 1));
+      for (const [q, s] of IKI) m.tut(q, b.clone().add(V((m.kiz ? 1.8 : 2.3) * s, -0.35, 0.45)), V(s, 0, 0), V(0, 0.45, -1), V(0.35 * s, -0.55, 1)); // front rack: palms up under the bar, the elbows forward below it
       m.yumruk(0.55);
       bakis(m, -on * 0.3);
       e.bar.position.copy(b);
@@ -467,7 +467,7 @@ export default {
       p0.y = kar(up.y, dn.y, d);
       const hx = 0.62;
       for (const [q, s] of IKI) {
-        m.tut(q, p0.clone().add(V(hx * s, 0, 0)), V(-s, 0, 0), V(0, 0, 1), V(0.5 * s, 1, kar(0.1, 0.5, d)));
+        m.tut(q, p0.clone().add(V(hx * s, 0, 0)), V(s, 0, 0), V(0, 0.35, -1), V(0.5 * s, 1, kar(0.1, 0.5, d))); // palms up under the plate, fingers back
       }
       m.yumruk(0.55);
       bakis(m, kar(0, 2, d));

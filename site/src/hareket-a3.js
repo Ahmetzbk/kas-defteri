@@ -862,7 +862,7 @@ const oh_cable = {
       const E = S.clone().add(V(sg * -0.2, 2.45, 0.75));
       const dir = V(-0.34 * sg * (1 - d * 0.6), Math.sin(ps), Math.cos(ps)).normalize();
       const G = E.clone().addScaledVector(dir, 2.95);
-      m.tut(q, G, V(0, -1, 0), V(0, Math.sin(ps), Math.cos(ps)), V(0.3 * sg, 0.2, -1));
+      m.tut(q, G, V(0, -Math.cos(ps), Math.sin(ps)), V(0, Math.sin(ps), Math.cos(ps)), V(0.3 * sg, 0.2, -1)); // the knuckles turn with the forearm
       Gs.push(G);
     });
     m.yumruk(1);

@@ -1,5 +1,5 @@
 # Makes the site's icons and the share picture from the mascot's resting pictures (Pillow needed).
-# python tools/simge.py  -> simge/icon-192.png, icon-512.png, apple-touch.png, kapak.jpg, favicon.svg
+# python tools/simge.py  -> simge/kapak.jpg (the share picture; the icons: tools/logo.py)
 import os
 import numpy as np
 from PIL import Image
@@ -42,14 +42,9 @@ def simge(n):
     return im
 
 
-for n, ad in ((192, 'icon-192.png'), (512, 'icon-512.png'), (180, 'apple-touch.png')):
-    simge(n).save(os.path.join(K, 'simge', ad), optimize=True)
+# the icons and the favicon now come from the horned mark (tools/logo.py); this makes only the share picture
 kp = zemin(1200, 630)
 koy(kp, boga, 430, 600, 520)
 koy(kp, kiz, 770, 600, 520)
 kp.save(os.path.join(K, 'simge', 'kapak.jpg'), quality=88, optimize=True)
-open(os.path.join(K, 'simge', 'favicon.svg'), 'w').write(
-    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#0b0b0c"/>'
-    '<path d="M10 32h44M17 20v24M24 24v16M47 20v24M40 24v16" fill="none" stroke="#e3202f" stroke-width="5" stroke-linecap="round"/></svg>\n'
-)
 print('ok')

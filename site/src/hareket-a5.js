@@ -801,14 +801,14 @@ const arnold = {
 };
 
 /* ---------------------------------------------------------------- landmine: a bar's end held at the shoulder, its other end turning on a floor pivot ahead */
-function mineKur(zp, x = 0) {
+function mineKur(zp, x = 0, r = 1.6) {
   return (m) => {
     erim(m);
     const g = new T.Group();
     const z0 = m.j.zemin;
     const bar = boru(0.16);
     const plates = new T.Group();
-    plates.add(plaka(1.6, 0.5, M.lastik, 0), plaka(1.6, 0.5, M.mavi, 0.62));
+    plates.add(plaka(r, 0.5, M.lastik, 0), plaka(r, 0.5, M.mavi, 0.62));
     g.add(bar, plates, sil(0.45, 1.6, M.koyu, x, z0 + 0.6, zp, 'x'), kutu(1.2, 0.8, 1.6, M.govde, x, z0 + 0.4, zp + 0.3));
     return { g, bar, plates, z0, Pv: V(x, z0 + 0.6, zp) };
   };
@@ -835,7 +835,7 @@ const landmine_press = {
   tempo: [1.3, 0.3, 1.7, 0.4],
   kamera: [0.95, 10.0, 10.2, 3.6, 11.2],
   kapak: [0.7, 1.0],
-  kur: mineKur(15.5),
+  kur: mineKur(15.5, 0, 1.05), // small plates, so they stay clear of the face at the top
   poz(m, d, t, e) {
     ayrik(m, 6, 0.3, 0, 1.8, -1.6);
     m.don('spine02', -3);
@@ -846,7 +846,7 @@ const landmine_press = {
     const top = S.clone().add(V(0.3, 0, 0)).addScaledVector(V(0, Math.sin(up), Math.cos(up)), L);
     const bot = S.clone().add(V(0.5, 0.2, 1.3));
     const p = bot.clone().lerp(top, yum(d));
-    const dir = minePoz(e, p, 0.5, 1.5);
+    const dir = minePoz(e, p, 0.5, 3.3);
     m.tut('.L', p, dir.clone().multiplyScalar(-1), V(0, 1, 0.2), V(0.9, kar(-1, -0.2, d), -0.6));
     kalcaEl(m, '.R', -1);
     m.yumruk(1);

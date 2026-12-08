@@ -333,13 +333,19 @@ function yatBody(m, top) {
   return { dir: V(0, 0, 1), n: V(0, 1, 0) };
 }
 /* the arms in a bow over the chest: from the dumbbells together to wide, the elbows soft */
-function flyKollar(m, e, d) {
+/* "up" from the chest: the bench's normal, a little toward the sky, so the hands meet over the chest, not the face */
+const gogusUstu = (n) => n.clone().lerp(V(0, 1, 0), 0.25).normalize();
+function flyYon(al, s, n) {
+  const u = gogusUstu(n);
+  return V(Math.sin(al) * s, 0, 0).addScaledVector(u, Math.cos(al) * 0.97 - 0.12 * Math.sin(al)).add(V(0, 0, 0.02)).normalize();
+}
+function flyKollar(m, e, d, n = V(0, 1, 0)) {
   const L = boy(m);
   const al = kar(8, 82, yum(d)) * D;
   const R = L * 0.93 + 0.3;
   IKI.forEach(([q, s], i) => {
     const S = omuz(m, q);
-    const dir = V(Math.sin(al) * s, Math.cos(al) * 0.97 - 0.12 * Math.sin(al), 0.02).normalize();
+    const dir = flyYon(al, s, n);
     const p = S.clone().addScaledVector(dir, R);
     p.x = Math.max(p.x * s, 0.45) * s;
     m.tut(q, p, V(0, 0, 1), dir, V(s, -0.6, 0.1));
@@ -360,8 +366,8 @@ const flyDb = (egim) => ({
     return { g, ds, top: ZEM(m) + 3.9 };
   },
   poz(m, d, t, e) {
-    yatBody(m, egim ? undefined : e.top);
-    flyKollar(m, e, d);
+    const { n } = yatBody(m, egim ? undefined : e.top);
+    flyKollar(m, e, d, n);
     bakis(m, 0);
   },
 });
@@ -771,13 +777,13 @@ A.cable_incline_fly = {
     return o;
   },
   poz(m, d, t, e) {
-    yatBody(m);
+    const { n } = yatBody(m);
     const L = boy(m);
     const al = kar(8, 82, yum(d)) * D;
     const R = L * 0.93 + 0.3;
     IKI.forEach(([q, s], i) => {
       const S = omuz(m, q);
-      const dir = V(Math.sin(al) * s, Math.cos(al) * 0.97 - 0.12 * Math.sin(al), 0.02).normalize();
+      const dir = flyYon(al, s, n);
       const G = S.clone().addScaledVector(dir, R);
       G.x = Math.max(G.x * s, 0.45) * s;
       m.tut(q, G, V(0, -1, 0), V(0, 0, 1), V(s, -0.6, 0.1));
@@ -951,19 +957,20 @@ A.row_tek = {
   kur(m) {
     const e = CR().kur(m);
     e.kol.clear();
-    e.kol.add(sil(0.17, 1.8, M.lastik, 0, 0, 0, 'z'), kutu(0.2, 0.6, 0.2, M.celik, 0, 0.3, 0), kutu(0.34, 0.2, 0.5, M.celik, 0, 0.55, 0.3));
+    /* a D-handle held upright: the grip vertical, its frame reaching forward to the cable */
+    e.kol.add(sil(0.17, 1.2, M.lastik, 0, 0, 0, 'y'), kutu(0.16, 0.16, 0.8, M.celik, 0, 0.68, 0.38), kutu(0.16, 0.16, 0.8, M.celik, 0, -0.68, 0.38), kutu(0.16, 1.5, 0.16, M.celik, 0, 0, 0.78));
     return e;
   },
   poz(m, d, t, e) {
     CR().poz(m, d, t, e);
     const p = e.kol.position;
     p.x = 0.9;
-    m.tut('.L', p.clone(), V(0, 0, 1), V(0, 0.02, 1).add(V(0, 1, 0)), V(0.6, -0.2, -1));
+    m.tut('.L', p.clone(), V(0, -1, 0), V(-0.15, 0, 1), V(0.6, -0.2, -1)); // neutral grip, thumb up
     const k = m.dp('lowerleg01.R');
-    m.tut('.R', k.clone().add(V(-0.4, 0.95, 0.5)), V(-1, 0, 0.1), V(0.1, 0, 1), V(-0.5, -0.5, -1));
+    m.tut('.R', k.clone().add(V(-0.15, 0.5, 0.05)), V(-1, 0, 0.1), V(0.1, -0.25, 1), V(-0.5, -0.5, -1)); // the free hand rests on the knee
     m.yumruk(1, '.L');
-    m.yumruk(0.2, '.R');
-    const a = p.clone().add(V(0, 0, 1.15));
+    m.yumruk(0.45, '.R');
+    const a = p.clone().add(V(0, 0, 0.86));
     bagla(e.kablo, a, V(0, e.ky, e.kz));
   },
 };
