@@ -31,7 +31,7 @@ export function sahne(cv, { golge = true, oran = 2 } = {}) {
   ana.shadow.radius = 5;
   Object.assign(ana.shadow.camera, { left: -14, right: 14, top: 14, bottom: -14, near: 4, far: 60 });
   s.add(ana);
-  const arka = new T.DirectionalLight(0xff6a5e, 1.9);
+  const arka = new T.DirectionalLight(0xd6e2ff, 1.5); // cool, not red: red is kept for the working muscles
   arka.position.set(-12, 12, -14);
   s.add(arka);
   const yer = new T.Mesh(new T.CircleGeometry(40, 48), new T.ShadowMaterial({ opacity: 0.24 }));
@@ -92,13 +92,17 @@ export function sahne(cv, { golge = true, oran = 2 } = {}) {
     const f = await figur[kim];
     if (st.anahtar !== anahtar) return;
     if (m) s.remove(m.kok);
-    if (ekip) ekip.g.removeFromParent();
+    if (ekip) {
+      ekip.g.removeFromParent();
+      for (const x of ekip.mat || []) x.dispose(); // its own copies (see saydamKur)
+    }
     m = window.M = f;
     s.add(m.kok);
     ekip = null;
     if (hareket) {
       ekip = HAREKET[hareket].kur(m);
       m.kok.add(ekip.g);
+      saydamKur(ekip);
     }
     etkin = hareket ? HAREKET[hareket] : null;
     m.kasYak(st.pay || {}, st.ayir);
@@ -194,6 +198,61 @@ export function sahne(cv, { golge = true, oran = 2 } = {}) {
       })
     );
   }
+  /* when the gear stands between the eye and a working muscle, it fades to a ghost so the muscle shows */
+  const ray = new T.Raycaster();
+  const yon = new T.Vector3();
+  function saydamKur(e) {
+    /* the gear's materials are shared between moves: each move's gear gets its own copies to fade */
+    const kopya = new Map();
+    e.g.traverse((o) => {
+      if (!o.material) return;
+      const tek = (x) => {
+        if (!kopya.has(x)) kopya.set(x, Object.assign(x.clone(), { userData: { ...x.userData, op: x.opacity, tr: x.transparent } }));
+        return kopya.get(x);
+      };
+      o.material = Array.isArray(o.material) ? o.material.map(tek) : tek(o.material);
+    });
+    e.mat = [...kopya.values()];
+    e.sis = 1;
+    e.hedef = 1;
+    e.say = 0;
+  }
+  function ortuyor() {
+    if (!m.capa || !st.kas) return false;
+    const ids = Object.keys(st.pay || {}).filter((k) => st.pay[k] >= 0.5 && m.capa[k]?.length);
+    for (const id of ids)
+      for (const n of m.capa[id]) {
+        m.mesh.getVertexPosition(n, v);
+        v.applyMatrix4(m.mesh.matrixWorld);
+        yon.subVectors(v, cam.position);
+        const u = yon.length();
+        ray.set(cam.position, yon.normalize());
+        ray.far = u - 0.2;
+        if (ray.intersectObject(ekip.g, true).length) return true;
+      }
+    return false;
+  }
+  function saydam(dt) {
+    if (!ekip?.mat) return;
+    if (--ekip.say <= 0) {
+      ekip.say = 4;
+      ekip.hedef = ortuyor() ? 0.22 : 1;
+    }
+    const once = ekip.sis;
+    ekip.sis += (ekip.hedef - ekip.sis) * Math.min(1, dt * 7);
+    if (Math.abs(ekip.sis - ekip.hedef) < 0.005) ekip.sis = ekip.hedef;
+    if (ekip.sis === once) return;
+    for (const x of ekip.mat) {
+      const acik = ekip.sis < 0.999;
+      const tr = acik || x.userData.tr;
+      if (x.transparent !== tr) {
+        x.transparent = tr;
+        x.needsUpdate = true;
+      }
+      x.depthWrite = !acik;
+      x.opacity = x.userData.op * ekip.sis;
+    }
+  }
   let son = performance.now();
   let top = 0;
   function kare() {
@@ -219,6 +278,7 @@ export function sahne(cv, { golge = true, oran = 2 } = {}) {
       m.don('kas.L', 0, 0, (m.kiz ? 2 : -3) - (h ? 2 * d : 0));
       m.don('kas.R', 0, 0, (m.kiz ? -2 : 3) + (h ? 2 * d : 0));
       orb.update();
+      saydam(dt);
       r.render(s, cam);
       if (st.etk) etiketle();
       st.olay?.(d, h ? ((st.t % sure(h.tempo)) + sure(h.tempo)) % sure(h.tempo) : 0);

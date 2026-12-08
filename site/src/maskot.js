@@ -37,9 +37,12 @@ export async function yukle(url) {
   g.setAttribute('isik', new T.BufferAttribute(new Float32Array(j.nv * 2), 2));
   const yol = url.replace(/\.\w+$/, '');
   const [ten, kab] = await Promise.all(['-ten.webp', '-kabart.webp'].map((x) => new T.TextureLoader().loadAsync(yol + x)));
+  /* the seams between muscles (tools/dikis.mjs); a figure that has them wears the clay look */
+  const dikis = await new T.TextureLoader().loadAsync(yol + '-dikis.webp').catch(() => null);
   ten.colorSpace = T.SRGBColorSpace;
   ten.anisotropy = 8;
-  return new Maskot(j, g, { map: ten, bumpMap: kab });
+  if (dikis) dikis.anisotropy = 8;
+  return new Maskot(j, g, { map: ten, bumpMap: kab }, dikis);
 }
 
 const MALZ = {
@@ -50,8 +53,9 @@ const MALZ = {
 };
 
 export class Maskot {
-  constructor(j, g, doku) {
+  constructor(j, g, doku, dikis = null) {
     this.j = j;
+    this.kil = !!dikis; // the clay look: grey skin with the muscles' seams, black shorts, no wristbands or logos
     this.kiz = !!j.goz.kirpik;
     this.guc = { value: 0 };
     this.kok = new T.Group();
@@ -70,23 +74,39 @@ export class Maskot {
     const mats = [];
     j.groups.forEach(([ad, m, s, n], i) => {
       g.addGroup(s, n, i);
-      const mt = new T.MeshStandardMaterial({ vertexColors: true, ...MALZ[m], ...(m === 'ten' && doku) });
+      const kil = this.kil && m === 'ten';
+      const mt =
+        this.kil && (ad === 'sort' || ad === 'sortic')
+          ? new T.MeshStandardMaterial({ color: 0x1b1d20, roughness: 0.82 })
+          : new T.MeshStandardMaterial({ vertexColors: true, ...MALZ[m], ...(m === 'ten' && doku) });
+      if (this.kil && /^(logo|bileklik)/.test(ad)) mt.visible = false;
       /* a working muscle lights up: two numbers per vertex (main muscle, helper muscle), one strength for the whole figure.
          The edges are made crisp and get a dark line, so the shape of each muscle reads; helpers are orange. */
       mt.onBeforeCompile = (sh) => {
         sh.uniforms.guc = this.guc;
+        if (kil) sh.uniforms.dikis = { value: dikis };
         sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 isik;\nvarying vec2 vIsik;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvIsik = isik;');
         sh.fragmentShader = sh.fragmentShader
-          .replace('#include <common>', '#include <common>\nuniform float guc;\nvarying vec2 vIsik;')
+          .replace('#include <common>', '#include <common>\nuniform float guc;\nvarying vec2 vIsik;' + (kil ? '\nuniform sampler2D dikis;' : ''))
           .replace(
             '#include <color_fragment>',
             `#include <color_fragment>
+${
+  kil
+    ? `/* clay: the skin turns a warm light grey keeping the texture's shading; the dark fur at the neck stays brown */
+float lum = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
+float kurk = smoothstep(0.2, 0.11, lum);
+diffuseColor.rgb = mix(vec3(0.46, 0.44, 0.41) * clamp(0.82 + 0.5 * (lum - 0.37), 0.7, 1.1), diffuseColor.rgb, kurk);
+float dk = texture2D(dikis, vMapUv).r * (1.0 - kurk);`
+    : 'float dk = 0.0;'
+}
 float ana = smoothstep(0.1, 0.34, vIsik.x) * guc;
 float yar = smoothstep(0.1, 0.34, vIsik.y) * guc * (1.0 - ana);
 float cizgi = (1.0 - smoothstep(0.0, 0.075, abs(max(vIsik.x, vIsik.y) - 0.19))) * step(0.02, guc);
 diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.80, 0.045, 0.03), ana * 0.9);
 diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0, 0.46, 0.05), yar * 0.8);
 diffuseColor.rgb *= 1.0 - 0.45 * cizgi;
+diffuseColor.rgb *= 1.0 - 0.55 * dk;
 float yak = ana;`
           )
           .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vec3(0.46, 0.02, 0.01) * yak * yak + vec3(0.3, 0.1, 0.0) * yar * yar * 0.6;');
@@ -102,6 +122,7 @@ float yak = ana;`
     this.kok.add(mesh);
     this.kok.position.y = -j.zemin;
     this.gozler(j.goz, H[j.bones.indexOf('head')]);
+    if (this.kil) this.k.head.scale.setScalar(0.8); // a smaller head that hides less of the chest and shoulders
   }
   gozler({ p, r, kirpik, kapak }, h) {
     this.goz = [];
