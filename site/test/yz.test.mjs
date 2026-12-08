@@ -85,5 +85,45 @@ const f = await r.json();
 if (r.status !== 200 || f.kalemler[0].gram !== 3000 || f.emin !== 'dusuk') de('photo', r.status, f);
 if (son.icerik[0].type !== 'image' || son.icerik[0].source.data !== 'QUJD') de('image not passed');
 
+/* ---- Gemini: first when its key is set, never the free tier for Europe, its reply read like Claude's */
+const yolla = [];
+let gYanit = () => ({ candidates: [{ finishReason: 'STOP', content: { parts: [{ text: '```json\n' + JSON.stringify(cevap) + '\n```' }] } }] });
+let gKod = 200;
+globalThis.fetch = async (url, o) => (yolla.push({ url, o: JSON.parse(o.body), anahtar: o.headers['x-goog-api-key'] }), new Response(JSON.stringify(gYanit()), { status: gKod }));
+const genv = { DB: env.DB, GEMINI_API_KEY: 'g' };
+const gip = (n, ulke = 'TR') => ({ 'cf-connecting-ip': '7.7.7.' + n, 'cf-ipcountry': ulke });
+r = await yz(istek('/yz/durum', undefined, gip(1)), genv);
+if ((await r.json()).acik !== true) de('gemini durum');
+r = await yz(istek('/yz/durum', undefined, gip(1, 'DE')), genv);
+if ((await r.json()).acik !== false) de('gemini free tier served the EEA');
+r = await yz(istek('/yz/durum', undefined, gip(1, 'DE')), { ...genv, GEMINI_UCRETLI: '1' });
+if ((await r.json()).acik !== true) de('paid gemini in the EEA');
+let claudeOldu = 0;
+yzAyar.cagir = async () => (claudeOldu++, { stop_reason: 'end_turn', content: [{ type: 'text', text: JSON.stringify(cevap) }] });
+r = await yz(istek('/yz/foto', { dil: 'en', resim: 'QUJD', tur: 'image/jpeg' }, gip(2, 'FR')), { ...genv, ANTHROPIC_API_KEY: 'k' });
+if (r.status !== 200 || claudeOldu !== 1 || yolla.length) de('EEA should go to Claude', r.status, claudeOldu, yolla.length);
+r = await yz(istek('/yz/foto', { dil: 'en', resim: 'QUJD', tur: 'image/jpeg' }, gip(3)), { ...genv, ANTHROPIC_API_KEY: 'k' });
+const gf = await r.json();
+if (r.status !== 200 || claudeOldu !== 1 || gf.kalemler[0].ad !== 'Pilav') de('gemini photo', r.status, gf);
+const y0 = yolla[0];
+if (!y0?.url.includes('gemini-3.5-flash-lite:generateContent') || y0.anahtar !== 'g') de('gemini url or key', y0?.url);
+if (y0?.o.contents[0].parts[0].inline_data?.data !== 'QUJD' || !y0.o.system_instruction.parts[0].text) de('gemini body', y0?.o);
+if (!y0?.o.generationConfig.responseFormat.text.schema.required.includes('kalemler')) de('gemini schema');
+/* a refused body shape is tried once more in the older form */
+yolla.length = 0;
+gKod = 400;
+r = await yz(istek('/yz/foto', { dil: 'en', resim: 'QUJD', tur: 'image/jpeg' }, gip(4)), genv);
+if (yolla.length !== 2 || !yolla[1].o.generationConfig.responseJsonSchema || r.status !== 502) de('gemini second shape', yolla.length, r.status);
+gKod = 429;
+r = await yz(istek('/yz/ozet', { dil: 'tr', bilgi: b }, gip(5)), genv);
+if (r.status !== 503) de('gemini busy', r.status);
+gKod = 200;
+gYanit = () => ({ candidates: [{ finishReason: 'SAFETY', content: { parts: [] } }] });
+r = await yz(istek('/yz/ozet', { dil: 'tr', bilgi: b }, gip(6)), genv);
+if (r.status !== 502) de('gemini safety stop', r.status);
+gYanit = () => ({ candidates: [{ finishReason: 'STOP', content: { parts: [{ text: 'thinking', thought: true }, { text: JSON.stringify({ baslik: 'G', iyi: ['i'], eksik: [], sonraki: ['s'] }) }] } }] });
+r = await yz(istek('/yz/ozet', { dil: 'tr', bilgi: b }, gip(7)), genv);
+if (r.status !== 200 || (await r.json()).ozet.baslik !== 'G') de('gemini summary');
+
 console.log(hata ? `${hata} failed` : 'yz: all ok');
 process.exit(hata ? 1 : 0);

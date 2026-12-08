@@ -1,4 +1,7 @@
-/* The AI parts of Kas Defteri, through the Claude API (worker/yz.js). Off unless the ANTHROPIC_API_KEY secret is set.
+/* The AI parts of Kas Defteri (worker/yz.js), through Gemini (GEMINI_API_KEY, free tier) or the Claude API
+   (ANTHROPIC_API_KEY). Off unless one of the two secrets is set; Gemini goes first when both are.
+   Gemini's free tier may not serve people in the EEA, Switzerland or the UK (its terms): there it is used only when
+   GEMINI_UCRETLI is set (a project with billing on), else Claude if its key is set, else the AI is off for them.
    GET  /yz/durum                      -> {acik}
    POST /yz/ozet {dil, bilgi}          -> {ozet: {baslik, iyi[], eksik[], sonraki[]}}   a finished workout, in the person's language
    POST /yz/foto {dil, resim, tur}     -> {kalemler[], emin, not}                         the foods on a meal photo, with grams
@@ -9,6 +12,10 @@ import Anthropic from '@anthropic-ai/sdk';
 import { govde } from './kas.js';
 
 export const MODEL = 'claude-opus-5-5';
+export const GEMINI_MODEL = 'gemini-3.5-flash-lite'; // GEMINI_MODEL overrides it
+const GEMINI_URL = 'https://generativelanguage.googleapis.com/v1beta/models/';
+// the EU, Iceland, Liechtenstein, Norway, Switzerland, the UK
+const AVRUPA = new Set('AT BE BG HR CY CZ DK EE FI FR DE GR HU IE IT LV LT LU MT NL PL PT RO SK SI ES SE IS LI NO CH GB'.split(' '));
 export const OZET_GUN = 12;
 export const FOTO_GUN = 10;
 const GUN = 86400000;
@@ -35,7 +42,41 @@ export const yzAyar = {
       messages: [{ role: 'user', content: istek.icerik }],
     });
   },
+  gemini: geminiCagir,
 };
+const sor = (q, env, istek) => (saglayici(q, env) === 'gemini' ? yzAyar.gemini(env, istek) : yzAyar.cagir(env, istek));
+
+/* which model serves this request: 'gemini', 'claude' or null (off) */
+export function saglayici(q, env) {
+  const ulke = q.cf?.country || q.headers.get('cf-ipcountry') || '';
+  if (env.GEMINI_API_KEY && (env.GEMINI_UCRETLI || !AVRUPA.has(ulke))) return 'gemini';
+  return env.ANTHROPIC_API_KEY ? 'claude' : null;
+}
+
+/* the same request to Gemini (REST), answered in the shape of a Claude reply so the rest reads both alike */
+function geminiParca(icerik) {
+  if (typeof icerik === 'string') return [{ text: icerik }];
+  return icerik.map((b) => (b.type === 'image' ? { inline_data: { mime_type: b.source.media_type, data: b.source.data } } : { text: b.text }));
+}
+async function geminiCagir(env, istek) {
+  const url = GEMINI_URL + (env.GEMINI_MODEL || GEMINI_MODEL) + ':generateContent';
+  const ana = { system_instruction: { parts: [{ text: istek.sistem }] }, contents: [{ role: 'user', parts: geminiParca(istek.icerik) }] };
+  // the documented schema field first; if the API refuses that shape, the older responseJsonSchema
+  const bicim = [{ responseFormat: { text: { mimeType: 'APPLICATION_JSON', schema: istek.sema } } }, { responseMimeType: 'application/json', responseJsonSchema: istek.sema }];
+  let r;
+  for (const generationConfig of bicim) {
+    r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY }, body: JSON.stringify({ ...ana, generationConfig }) });
+    if (r.status !== 400) break;
+  }
+  if (!r.ok) throw Object.assign(new Error('gemini ' + r.status), { status: r.status });
+  const v = await r.json();
+  const a = v.candidates?.[0];
+  if (!a || v.promptFeedback?.blockReason) return { stop_reason: 'refusal', content: [] };
+  if (a.finishReason === 'MAX_TOKENS') return { stop_reason: 'max_tokens', content: [] };
+  if (a.finishReason && a.finishReason !== 'STOP') return { stop_reason: 'refusal', content: [] };
+  const metin = (a.content?.parts || []).filter((x) => typeof x.text === 'string' && !x.thought).map((x) => x.text).join('').trim();
+  return { stop_reason: 'end_turn', content: [{ type: 'text', text: metin.replace(/^```(?:json)?\s*|\s*```$/g, '') }] };
+}
 
 /* the first text block as JSON, or null (a refusal, a cut answer) */
 function cevap(r) {
@@ -109,7 +150,7 @@ async function ozet(q, env) {
   const dil = DILLER[r.v.dil] ? r.v.dil : 'en';
   if (!r.v.bilgi || typeof r.v.bilgi !== 'object') return hata(400, 'bilgi');
   if (!(await hak(q, env, 'yo', OZET_GUN))) return hata(429, 'cok');
-  const v = cevap(await yzAyar.cagir(env, { sema: OZET_SEMA, sistem: OZET_SISTEM, icerik: `Language: ${DILLER[dil]}.\nWorkout facts:\n${JSON.stringify(r.v.bilgi)}` }));
+  const v = cevap(await sor(q, env, { sema: OZET_SEMA, sistem: OZET_SISTEM, icerik: `Language: ${DILLER[dil]}.\nWorkout facts:\n${JSON.stringify(r.v.bilgi)}` }));
   if (!v) return hata(502, 'yok');
   const kis = (l) => (Array.isArray(l) ? l : []).filter((x) => typeof x === 'string').slice(0, 3).map((x) => x.slice(0, 280));
   return json({ ozet: { baslik: String(v.baslik || '').slice(0, 120), iyi: kis(v.iyi), eksik: kis(v.eksik), sonraki: kis(v.sonraki) } });
@@ -123,7 +164,7 @@ async function foto(q, env) {
   if (!tur || typeof r.v.resim !== 'string' || !/^[A-Za-z0-9+/]+=*$/.test(r.v.resim)) return hata(400, 'resim');
   if (!(await hak(q, env, 'yf', FOTO_GUN))) return hata(429, 'cok');
   const v = cevap(
-    await yzAyar.cagir(env, {
+    await sor(q, env, {
       sema: FOTO_SEMA,
       sistem: FOTO_SISTEM,
       icerik: [
@@ -148,9 +189,9 @@ async function foto(q, env) {
 
 export async function yz(q, env) {
   const p = new URL(q.url).pathname;
-  if (p === '/yz/durum') return q.method === 'GET' ? json({ acik: !!env.ANTHROPIC_API_KEY }) : new Response(null, { status: 405 });
+  if (p === '/yz/durum') return q.method === 'GET' ? json({ acik: !!saglayici(q, env) }) : new Response(null, { status: 405 });
   if (q.method !== 'POST') return new Response(null, { status: 405 });
-  if (!env.ANTHROPIC_API_KEY) return hata(503, 'kapali');
+  if (!saglayici(q, env)) return hata(503, 'kapali');
   try {
     if (p === '/yz/ozet') return await ozet(q, env);
     if (p === '/yz/foto') return await foto(q, env);

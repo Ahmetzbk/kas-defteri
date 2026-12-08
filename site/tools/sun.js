@@ -13,7 +13,7 @@ let api = null;
 const apiAl = () =>
   (api ||= Promise.all([import('../worker/kas.js'), import('./d1.mjs'), import('../worker/yz.js'), import('./yzsahte.mjs')]).then(([w, d, y, s]) => {
     if (process.env.KD_YZ === 'sahte') y.yzAyar.cagir = s.sahteCagir;
-    return { w: w.default, env: { DB: d.sahteD1(process.env.KD_D1 || ':memory:'), ...(process.env.KD_YZ === 'sahte' ? { ANTHROPIC_API_KEY: 'sahte' } : {}) } };
+    return { w: w.default, env: { DB: d.sahteD1(process.env.KD_D1 || ':memory:'), ...(process.env.KD_YZ === 'sahte' ? { ANTHROPIC_API_KEY: 'sahte' } : {}), ...(process.env.GEMINI_API_KEY ? { GEMINI_API_KEY: process.env.GEMINI_API_KEY } : {}) } };
   }));
 function apiCevap(q, r) {
   const g = [];

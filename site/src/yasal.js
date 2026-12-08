@@ -31,9 +31,9 @@ export function gizlilik() {
   <p>${t('Puanın ve yazdığın metin, sadece günün tarihiyle saklanır. Kim olduğun kaydedilmez. Lütfen kimliğini ya da sağlık bilgini yazma.')}</p>
   <div class="kumanda"><button class="dug ikn" data-gorus>${t('Görüş yaz')}</button></div></div>
   <div class="blok genis"><h2>${t('Yapay zeka özellikleri')}</h2>
-  <p>${t('Antrenman özeti için bitirdiğin antrenmanın sayıları (hareketler, setler, kilolar, geçen seferle farkı) Anthropic’in Claude modeline gönderilir. Adın, e-postan ve cevapların gönderilmez.')}</p>
-  <p>${t('Fotoğraftan kalori için çektiğin fotoğraf Claude’a gönderilir ve okunduktan sonra saklanmaz. Fotoğrafta yüz ya da kişisel bilgi olmamasına dikkat et.')}</p>
-  <p>${t('Anthropic bu verileri modelini eğitmek için kullanmaz. Kötüye kullanımı önlemek için IP adresinin yalnızca özetini (kendisini değil) bir gün tutarız.')}</p></div></section>`;
+  <p>${t('Antrenman özeti için bitirdiğin antrenmanın sayıları (hareketler, setler, kilolar, geçen seferle farkı) bir yapay zeka hizmetine gönderilir: Google Gemini ya da Anthropic Claude. Adın, e-postan ve cevapların gönderilmez.')}</p>
+  <p>${t('Fotoğraftan kalori için çektiğin fotoğraf aynı hizmete gönderilir. Biz fotoğrafı saklamayız. Fotoğrafta yüz ya da kişisel bilgi olmamasına dikkat et.')}</p>
+  <p>${t('Google Gemini’nin ücretsiz sürümünde Google gönderilen içeriği ürünlerini geliştirmek için kullanabilir ve bu içeriği insanlar okuyabilir. Avrupa Ekonomik Alanı, İsviçre ve Birleşik Krallık’ta bu sürüm kullanılmaz. Kötüye kullanımı önlemek için IP adresinin yalnızca özetini (kendisini değil) bir gün tutarız.')}</p></div></section>`;
   $('#sil').onclick = () =>
     tabaka(t('Veri silinsin mi?'), `<p>${t('Programın, antrenman kayıtların, kilo ve notların bu cihazdan silinir. Geri gelmez.')}</p><p class="kck sol">${t('Hesabına giriş yaptıysan bu cihazda oturumun da kapanır. Hesabındaki verin kalır.')}</p><button class="dug tam" data-e>${t('Evet, sil')}</button><button class="dug ikn tam" data-v>${t('Vazgeç')}</button>`, (d, kapat) => {
       $('[data-v]', d).onclick = kapat;
