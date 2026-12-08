@@ -39,9 +39,10 @@ export function oturumBasla() {
   ot = D.oturum;
   ek.innerHTML = `<section class="otr">
     <div class="otr-ust"><a class="yuv" href="#bugun" aria-label="${t('Antrenmandan çık, kayıt durur')}"><svg class="ik" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></a><div class="otr-cubuk" id="cubuk"></div><button class="yuv" id="liste" aria-label="${t('Hareket listesi')}"><svg class="ik" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/></svg></button></div>
-    <div class="hrk"><div class="yap">${sahneHtml('durus', `<span class="otr-sure say" id="sure"></span><div class="aci">${aciHtml}</div>`, 'tam alcak')}</div><div class="otr-govde" id="govde"></div></div>
+    <div class="hrk"><div class="yap">${sahneHtml('durus', `<span class="otr-sure say" id="sure"></span><button class="yuv buyut" id="buyut" aria-label="${t('Büyüt')}" aria-pressed="false"><svg class="ik" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button><span class="cevir-ipucu" id="ipucu" hidden>${t('Çevirmek için parmağınla kaydır')}</span>`, 'tam alcak')}</div><div class="otr-govde" id="govde"></div></div>
     <div class="otr-alt" id="alt"></div></section>`;
   aciKur();
+  sahneBuyut();
   $('#liste').onclick = listeAc;
   uyanik();
   clearInterval(sayac);
@@ -82,6 +83,43 @@ function rekorKapat() {
   clearTimeout(rekorZ);
   rekorYazi = null;
   $('#rekor')?.remove();
+}
+/* the stage at full screen: turned every way, pinched closer; a hint to turn it until the first touch */
+let buyukKapat = null;
+addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && document.body.classList.contains('sahne-buyuk')) buyukKapat?.();
+});
+function sahneBuyut() {
+  const yer = $('#sahne');
+  const dug = $('#buyut');
+  const ip = $('#ipucu');
+  let gordu = false;
+  try {
+    gordu = !!localStorage.getItem('kd-cevir');
+  } catch {}
+  ip.hidden = gordu;
+  yer.addEventListener('pointerdown', (e) => {
+    if (gordu || e.target.closest('button')) return;
+    gordu = true;
+    ip.hidden = true;
+    try {
+      localStorage.setItem('kd-cevir', '1');
+    } catch {}
+  });
+  const kur = (acik) => {
+    document.body.classList.toggle('sahne-buyuk', acik);
+    dug.setAttribute('aria-pressed', acik);
+    dug.setAttribute('aria-label', acik ? t('Küçült') : t('Büyüt'));
+    $('path', dug).setAttribute('d', acik ? 'M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5' : 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5');
+    if (!S) return;
+    const cv = $('canvas', yer);
+    if (cv) cv.style.touchAction = acik ? 'none' : 'pan-y';
+    S.orb.enableZoom = acik;
+    if (!acik) requestAnimationFrame(() => S.bak()); // back to the move's own view
+  };
+  dug.onclick = () => kur(!document.body.classList.contains('sahne-buyuk'));
+  buyukKapat = () => kur(false);
+  kur(false);
 }
 const su = () => ot.har[ot.i];
 /* a move skipped today: {h, n, b} in ot.atla (kept apart from the move, so a swap keeps the skipped move's reason) */

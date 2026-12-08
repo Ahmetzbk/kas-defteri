@@ -1,6 +1,9 @@
 /* Skipping a move, a move for today, the weight rules and the analysis after a workout (src/atla.js, src/oturum.js, src/gelisim.js, src/analiz.js, src/bugun.js). */
 export default {
   en: {
+    'Büyüt': 'Enlarge',
+    'Çevirmek için parmağınla kaydır': 'Drag with your finger to turn',
+    'Küçült': 'Shrink',
     'Ten rengi': 'Skin tone',
     'Buğday': 'Medium',
     'Esmer': 'Brown',
@@ -70,6 +73,9 @@ export default {
     'Başka bir yer': 'Somewhere else',
   },
   es: {
+    'Büyüt': 'Ampliar',
+    'Çevirmek için parmağınla kaydır': 'Desliza el dedo para girar',
+    'Küçült': 'Reducir',
     'Ten rengi': 'Tono de piel',
     'Buğday': 'Medio',
     'Esmer': 'Moreno',
@@ -139,6 +145,9 @@ export default {
     'Başka bir yer': 'Otro sitio',
   },
   de: {
+    'Büyüt': 'Vergrößern',
+    'Çevirmek için parmağınla kaydır': 'Zum Drehen mit dem Finger ziehen',
+    'Küçült': 'Verkleinern',
     'Ten rengi': 'Hautton',
     'Buğday': 'Mittel',
     'Esmer': 'Braun',
@@ -208,6 +217,9 @@ export default {
     'Başka bir yer': 'Eine andere Stelle',
   },
   pt: {
+    'Büyüt': 'Ampliar',
+    'Çevirmek için parmağınla kaydır': 'Arraste o dedo para girar',
+    'Küçült': 'Reduzir',
     'Ten rengi': 'Tom de pele',
     'Buğday': 'Médio',
     'Esmer': 'Moreno',
@@ -277,6 +289,9 @@ export default {
     'Başka bir yer': 'Outro lugar',
   },
   fr: {
+    'Büyüt': 'Agrandir',
+    'Çevirmek için parmağınla kaydır': 'Glisse le doigt pour tourner',
+    'Küçült': 'Réduire',
     'Ten rengi': 'Teint',
     'Buğday': 'Moyen',
     'Esmer': 'Mat',

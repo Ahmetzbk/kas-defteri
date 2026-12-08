@@ -69,8 +69,8 @@ export function sahne(cv, { golge = true, oran = 2 } = {}) {
     const z = Math.max(yari / tan, gen / tan / cam.aspect);
     orb.target.set(0, ty * k, tz * k);
     cam.position.set(Math.sin(aci) * z, ty * k + z * 0.07, tz * k + Math.cos(aci) * z);
-    orb.minDistance = 8;
-    orb.maxDistance = 130;
+    orb.minDistance = z * 0.45; // pinching (the session's full screen) comes closer than this, never further
+    orb.maxDistance = z * 1.25;
     orb.update();
   }
   new ResizeObserver(boyut).observe(cv);

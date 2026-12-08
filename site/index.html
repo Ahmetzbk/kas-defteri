@@ -388,6 +388,18 @@ ol.adim li span { padding-top: 5px }
 .otr-cubuk [aria-current] i { height: 12px; border-radius: 6px; box-shadow: 0 0 0 2px var(--zemin), 0 0 0 4px var(--vurgu) }
 .sahne.alcak { height: min(27vh, 300px); min-height: 170px }
 .otr-sure { position: absolute; left: 12px; top: 12px; background: var(--yuz); border-radius: 16px; padding: 6px 12px; font-weight: 600 }
+/* the session's stage: big, turned by a finger; full screen behind a button */
+@media (max-width: 859px) { .otr .sahne.alcak { height: min(48svh, 480px); min-height: 280px } }
+.otr-govde h1 { font-size: 26px; line-height: 1.15 }
+.sahne .buyut { position: absolute; z-index: 3; left: auto; right: 10px; top: 10px; width: 44px; height: 44px; background: color-mix(in srgb, var(--yuz) 78%, transparent) }
+.cevir-ipucu { position: absolute; z-index: 2; left: 50%; bottom: 12px; transform: translateX(-50%); background: color-mix(in srgb, var(--yuz) 85%, transparent); border-radius: 16px; padding: 6px 12px; font-size: 13px; white-space: nowrap; pointer-events: none; animation: ipucu 2.4s ease-in-out infinite }
+@keyframes ipucu { 50% { transform: translateX(calc(-50% + 8px)) } }
+@media (prefers-reduced-motion: reduce) { .cevir-ipucu { animation: none } }
+body.sahne-buyuk { overflow: hidden }
+body.sahne-buyuk .otr .sahne.alcak { position: fixed; z-index: 30; inset: 0; height: auto; min-height: 0; margin: 0; border-radius: 0 }
+body.sahne-buyuk .otr .sahne .buyut { top: calc(env(safe-area-inset-top, 0px) + 12px); right: max(12px, env(safe-area-inset-right, 0px)) }
+body.sahne-buyuk .otr .sahne .otr-sure { top: calc(env(safe-area-inset-top, 0px) + 12px); left: max(12px, env(safe-area-inset-left, 0px)) }
+body.sahne-buyuk .otr .sahne .cevir-ipucu { bottom: calc(env(safe-area-inset-bottom, 0px) + 20px) }
 .otr .hrk { gap: 14px }
 .otr-govde { display: grid; gap: 14px; align-content: start; min-width: 0 }
 .otr-set { display: grid; background: var(--yuz); border-radius: 22px; overflow: hidden }
@@ -602,7 +614,7 @@ body.yalin .alt { display: none }
   .secenek > * { min-height: 72px }
   .bolum { max-width: 560px }
 }
-@media (max-height: 700px) and (max-width: 859px) { .sahne.alcak { height: 130px; min-height: 0 } .sahne.alcak .aci { display: none } .otr { gap: 8px; padding-bottom: 290px } .otr .hrk { gap: 10px } .otr-govde { gap: 10px } .tanis { padding-top: calc(var(--su) + 20px) } .tanis-iki img { height: 42vh } .sihir-soru img { height: 120px } .sihir-soru > div { padding-block: 14px } .otr-alt { gap: 10px; padding-top: 12px } .sahne.afisli { height: 62vh } }
+@media (max-height: 700px) and (max-width: 859px) { .otr .sahne.alcak { height: 38svh; min-height: 200px } .otr { gap: 8px; padding-bottom: 290px } .otr .hrk { gap: 10px } .otr-govde { gap: 10px } .tanis { padding-top: calc(var(--su) + 20px) } .tanis-iki img { height: 42vh } .sihir-soru img { height: 120px } .sihir-soru > div { padding-block: 14px } .otr-alt { gap: 10px; padding-top: 12px } .sahne.afisli { height: 62vh } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important } }
 /* ---- grafik */
 :root { --gr-1: #ff4d55; --gr-2: #ffb020; --gr-3: #2ec4b6; --gr-4: #a78bfa; --gr-5: #5aa9ff; --gr-6: #9ca3af; --gr-hedef: #d4d4d8; --gr-rekor: #ffd166; --gr-izgara: #27272a }

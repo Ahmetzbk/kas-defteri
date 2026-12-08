@@ -98,7 +98,11 @@ export function sahneKur(yer, id, pay, bosKas = 0, ayir = false, etkSay = 0) {
     .catch(() => $('.bilgi', yer)?.replaceChildren(t('Model yüklenemedi. Bağlantını kontrol edip sayfayı yenile.')));
   return S;
 }
-export const sahneDur = () => S && Object.assign(S.st, { acik: false, olay: null, dokun: null, bosKas: 0, etk: null });
+export const sahneDur = () => {
+  document.body.classList.remove('sahne-buyuk'); // the session's full-screen stage ends with the screen
+  if (S) S.orb.enableZoom = false;
+  return S && Object.assign(S.st, { acik: false, olay: null, dokun: null, bosKas: 0, etk: null });
+};
 /* the muscles' names on the stage: a dot on the skin, the name in a column at the side, a thin line between them */
 function etiketKur(yer) {
   $$('.etk, .etk-c', yer).forEach((x) => x.remove());
