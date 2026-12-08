@@ -855,14 +855,18 @@ const oh_cable = {
     stag(m, on, 0.5, -0.6, 1.6, -1.5);
     m.don('spine02', -4);
     kurek(m, 6, 0);
-    const ps = kar(-132, 66, yum(d)) * D;
+    /* the forearm opens from behind the head up over it (228 -> 66 degrees, through 180 = pointing back);
+       going the other way (down past the face) bent the elbow backwards */
+    const ps = kar(220, 68, yum(d)) * D;
     const Gs = [];
+    const onKol = m.h('wrist.L').distanceTo(m.h('lowerarm01.L'));
+    const ustKol = m.h('lowerarm01.L').distanceTo(m.h('upperarm01.L'));
     IKI.forEach(([q, sg]) => {
       const S = omuz(m, q);
-      const E = S.clone().add(V(sg * -0.2, 2.45, 0.75));
+      const E = S.clone().addScaledVector(V(sg * -0.08, 0.95, 0.3).normalize(), ustKol); // the upper arm up beside the head
       const dir = V(-0.34 * sg * (1 - d * 0.6), Math.sin(ps), Math.cos(ps)).normalize();
-      const G = E.clone().addScaledVector(dir, 2.95);
-      m.tut(q, G, V(0, -Math.cos(ps), Math.sin(ps)), V(0, Math.sin(ps), Math.cos(ps)), V(0.3 * sg, 0.2, -1)); // the knuckles turn with the forearm
+      const G = E.clone().addScaledVector(dir, onKol + kar(0.8, 1.12, d)); // the forearm's own length + the grip (a little past it at the top, so the arm straightens)
+      m.tut(q, G, V(0, -Math.cos(ps), Math.sin(ps)), V(0, Math.sin(ps), Math.cos(ps)), E.clone().sub(S.clone().add(G).multiplyScalar(0.5))); // palms in, the elbow kept at E
       Gs.push(G);
     });
     m.yumruk(1);
