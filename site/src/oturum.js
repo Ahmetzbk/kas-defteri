@@ -19,7 +19,7 @@ import { t, sayi as sayiYaz, DIL } from './dil.js';
 import { kgGir, kgSakla, agSayi, agYaz, agB, adimB, yukYaz, kgMetin } from './birim.js';
 import { NEDEN, BOLGE, nedenAd, bolgeAd } from './atla.js';
 import { titre, dinlenmeKur, dinlenmeIptal, bildirimIzni, yerli } from './yerli.js';
-import { InAppReview } from '@capacitor-community/in-app-review';
+import { AppReview } from '@capawesome/capacitor-app-review';
 import { gorusAc } from './yasal.js';
 
 const yz = (n) => String(Math.round(n * 100) / 100).replace('.', ',');
@@ -528,7 +528,7 @@ export function ozet() {
         } catch {}
       }
       $('#puan')?.remove();
-      if (c === 'e') InAppReview.requestReview().catch(() => {});
+      if (c === 'e') AppReview.requestReview().catch(() => {});
       if (c === 'h') gorusAc();
     };
   });

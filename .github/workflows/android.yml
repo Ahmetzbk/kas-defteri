@@ -28,7 +28,14 @@ jobs:
       # the site as it is served (dist/), then copied into the Android project
       - run: python tools/yayin.py https://kas-defteri.ozbekahmet329.workers.dev
       - run: npx cap sync android
-      - run: chmod +x android/gradlew && cd android && ./gradlew assembleDebug --no-daemon
+      # on a failure, Gradle's own reason goes into the run's public annotations
+      - run: |
+          chmod +x android/gradlew
+          cd android
+          ./gradlew assembleDebug --no-daemon 2>&1 | tee ../gradle.log; s=${PIPESTATUS[0]}
+          if [ $s -ne 0 ]; then echo "::error::$(grep -A15 'What went wrong' ../gradle.log | head -60 | sed ':a;N;$!ba;s/%/%25/g;s/\n/%0A/g')"; fi
+          exit $s
+        shell: bash
       - uses: actions/upload-artifact@v4
         with:
           name: boga-debug
