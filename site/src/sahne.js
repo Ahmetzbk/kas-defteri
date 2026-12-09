@@ -3,6 +3,7 @@ import * as T from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { yukle } from './maskot.js';
 import { HAREKET, tekrar, sure } from './hareket.js';
+import { M as GEREC } from './gerec.js';
 
 const BOY = { boga: 1, kiz: 0.92 };
 
@@ -204,9 +205,12 @@ export function sahne(cv, { golge = true, oran = 2 } = {}) {
   function saydamKur(e) {
     /* the gear's materials are shared between moves: each move's gear gets its own copies to fade */
     const kopya = new Map();
+    /* what the hands hold (steel bars and handles, rubber grips) never fades: faded, the hands looked empty */
+    const tutulan = new Set([GEREC.celik, GEREC.lastik]);
     e.g.traverse((o) => {
       if (!o.material) return;
       const tek = (x) => {
+        if (tutulan.has(x)) return x;
         if (!kopya.has(x)) kopya.set(x, Object.assign(x.clone(), { userData: { ...x.userData, op: x.opacity, tr: x.transparent } }));
         return kopya.get(x);
       };

@@ -86,7 +86,7 @@ function incl(m) {
 /* split squat on one set of rules: the rear foot on a bench (ayY the ankle's height over the floor line) or on its toes; ayZ the rear ankle's place */
 function bolme(m, d, t, e, ayY, ayZ) {
   const z0 = ZEM(m);
-  const bench = ayY > 0;
+  const bench = ayY !== 0; // 0 = no bench (the lunge); the floor sits below 0, so "> 0" missed the bench
   const Hz = -0.5;
   const on = kar(5, 11, d);
   const hy = z0 + kar(bench ? 8.2 : 8.0, 5.3, yum(d)) + (m.kiz ? -0.1 : 0);
@@ -97,7 +97,7 @@ function bolme(m, d, t, e, ayY, ayZ) {
   m.bacak('.L', V(1.1, ayakY(m), Fz), V(0.1, 0, 1), 6 * D);
   const ra = V(-1.0, bench ? ayY : z0 + 1.25, ayZ);
   m.bacak('.R', ra, V(0, -1, 0.1), 0);
-  if (bench) ayakDon(m, '.R', 180);
+  if (bench) ayakDon(m, '.R', 160); // laces down on the pad, toes back
   else {
     ayakDon(m, '.R', 62);
     m.don('toe1-1.R', -48);
@@ -554,7 +554,7 @@ const A = {
       return { g, ds, top };
     },
     poz(m, d, t, e) {
-      bolme(m, d, t, e, e.top + 0.85, -5.6);
+      bolme(m, d, t, e, e.top + 0.6, -5.6);
     },
   },
   lunge: {

@@ -772,7 +772,7 @@ A.cable_incline_fly = {
   kamera: [1.0, 6.4, 7.8, -2.2, 9.6],
   kapak: [1, 1.0],
   kur(m) {
-    const o = kablolar(1.3, [9.2, -9.2], -2.6, 1)(m);
+    const o = kablolar(1.3, [10.8, -10.8], -2.6, 1)(m);
     egimBank(o.g, m);
     return o;
   },
@@ -1159,14 +1159,18 @@ A.ters_pec = {
     const zp = S0.z + 2.0;
     e.pad.position.set(0, S0.y - 1.4, zp + 0.5);
     bagla(e.st, V(0, e.z0 + 0.1, zp + 1.4), V(0, S0.y - 4.2, zp + 1.4));
-    const th = kar(100, -14, d) * D;
-    const R = boy(m) * 0.93 + 0.3;
+    const th = kar(96, -10, d) * D;
+    /* the arms nearly straight (elbows soft, ~20 degrees), swung round the shoulder as one piece at shoulder height */
+    const l1 = m.h('lowerarm01.L').distanceTo(m.h('upperarm01.L'));
+    const l2 = m.h('wrist.L').distanceTo(m.h('lowerarm01.L'));
+    const R = Math.sqrt(l1 * l1 + l2 * l2 + 2 * l1 * l2 * Math.cos(20 * D)) + 0.75;
     IKI.forEach(([q, s], i) => {
       const S = omuz(m, q);
       const dir = V(s * Math.cos(th), 0, Math.sin(th));
       const G = S.clone().addScaledVector(dir, R);
       G.y = yh;
-      m.tut(q, G, V(0, -1, 0), dir, V(0.2 * s, -1, -0.6));
+      /* the elbow points out to the side when the arms are in front, back when they are open */
+      m.tut(q, G, V(0, -1, 0), dir, V(s * Math.sin(th), -0.1, -Math.cos(th)));
       const l = e.lv[i];
       const P = V(0.9 * s, yh, zp + 2.0);
       l.cap.position.copy(P);

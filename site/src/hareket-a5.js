@@ -367,7 +367,12 @@ const conc_curl = {
     oturBacak(m, e.oy, zh, gen);
     const H = m.dp('upperleg01.L');
     const K = m.dp('lowerleg01.L');
-    const Ef = (S) => thighPoint(H, K, S.z - 0.2, m.kiz ? 2.0 : 2.2, 1.5);
+    /* the elbow against the thigh's inner face (not on top of it), so the forearm hangs between the knees */
+    const Ef = (S) => {
+      const z = S.z - 0.2;
+      const f = Math.min(1, Math.max(0, (z - H.z) / (K.z - H.z)));
+      return thighPoint(H, K, z, kar(H.x, K.x, f) - (m.kiz ? 0.8 : 0.9), 0.9);
+    };
     const key = 'conc' + (m.kiz ? 1 : 0);
     m.a5 ??= {};
     m.a5[key] ??= egilKadar(m, Ef, alcal, zh - m.h('upperleg01.L').z, 20, 85);
@@ -568,9 +573,10 @@ const seal_row = {
     const g = new T.Group();
     const z0 = m.j.zemin;
     const top = z0 + 8.6;
-    g.add(dolgu(2.8, 0.7, 11.8, 0, top - 0.35, -0.2));
-    for (const z of [-4.8, 4.4]) g.add(kutu(0.5, top - 0.7 - z0, 0.5, M.govde, 0, (top - 0.7 + z0) / 2, z), kutu(3.2, 0.3, 0.6, M.govde, 0, z0 + 0.15, z));
-    g.add(kutu(0.5, 0.3, 9.6, M.govde, 0, top - 0.85, -0.2));
+    /* long enough to carry the legs down to the ankles */
+    g.add(dolgu(2.8, 0.7, 17.4, 0, top - 0.35, -3.0));
+    for (const z of [-10.2, 4.4]) g.add(kutu(0.5, top - 0.7 - z0, 0.5, M.govde, 0, (top - 0.7 + z0) / 2, z), kutu(3.2, 0.3, 0.6, M.govde, 0, z0 + 0.15, z));
+    g.add(kutu(0.5, 0.3, 14.6, M.govde, 0, top - 0.85, -2.9));
     const bar = halter();
     g.add(bar);
     return { g, bar, top };
@@ -633,7 +639,9 @@ const tbar_m = {
     bagla(e.post, pc.clone().add(V(0, -0.8, 0.2)), V(0, e.z0 + 0.3, pc.z + 1.6));
     const gx = m.kiz ? 0.95 : 1.1;
     const y0 = S.y - Math.sqrt(Math.max(1, (L * 0.99) ** 2 - gx * gx - 0.3));
-    const p = V(0, kar(y0, S.y - 1.5, yum(d)), kar(S.z + 0.35, S.z - 0.5, yum(d)));
+    /* the pull ends just under the pad's lower edge (the handle never goes into the pad or the chest) */
+    const top = c0.clone().add(V(0, -1.3, -0.5));
+    const p = V(0, kar(y0, top.y, yum(d)), kar(S.z + 0.35, top.z, yum(d)));
     for (const [q, s] of IKI) m.tut(q, V(gx * s, p.y, p.z), V(0.05 * s, 0, -1), V(0, -1, 0), V(0.9 * s, kar(0, 0.4, d), -1));
     m.yumruk(1);
     bakis(m, -on * 0.5);

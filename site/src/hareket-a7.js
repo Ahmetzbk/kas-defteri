@@ -185,7 +185,8 @@ const smith_hip = {
     const z0 = ZEM(m);
     const top = z0 + 3.9;
     thrustBank(g, z0, top);
-    smithRam(g, z0, 4.3, 14, 10.4);
+    /* the rails stand over the hips, where the bar rests */
+    smithRam(g, z0, -1.4, 14, 10.4);
     const bar = smithBar(10.4);
     bar.add(sil(0.62, 3.2, M.koyu, 0, 0, 0));
     g.add(bar);
@@ -194,8 +195,8 @@ const smith_hip = {
   poz(m, d, t, e) {
     const { H, dir, n } = thrustGovde(m, d, e);
     const P = H.clone().addScaledVector(n, 1.55).addScaledVector(dir, 0.1);
-    /* the bar travels straight up its rails */
-    P.z = 4.3;
+    /* the bar travels straight up its rails, over the hips */
+    P.z = -1.4;
     e.bar.position.copy(P);
     for (const [q, s] of IKI) m.tut(q, P.clone().add(V((m.kiz ? 2.6 : 3.0) * s, 0.0, 0)), V(s, 0, 0), V(0.0, 1, 0.1), V(0.5 * s, -0.5, 1));
     m.yumruk(1);
@@ -345,12 +346,13 @@ const calf_otur = {
     e.koltuk.position.set(0, sTop - 0.35, hz + 0.8);
     bagla(e.st[0], V(0, sTop - 0.8, hz + 0.8), V(0, e.z0 + 0.1, hz + 0.8));
     bagla(e.st[1], pb.clone().add(V(0, -0.5, 0)), V(0, e.z0 + 0.1, pb.z - 1.0));
-    IKI.forEach(([q, sg]) => yanTut(m, V(3.2 * sg, e.hy + 0.9, hz + 0.4), sg));
-    m.yumruk(1);
     /* the pad on the thighs, the levers back to their posts */
     const pz = Az - 1.4;
     const py = Ky + 0.35 + 0.6;
     e.pad.position.set(0, py, pz);
+    /* the hands hold the pad's top, palms down, just outside the thighs */
+    IKI.forEach(([q, sg]) => m.tut(q, V(2.25 * sg, py + 0.85, pz + 0.1), V(sg, 0, 0), V(0, -0.45, 1).normalize(), V(0.8 * sg, -0.3, -1)));
+    m.yumruk(0.8);
     IKI.forEach(([q, sg], i) => {
       const A = V(3.6 * sg, py, pz);
       bagla(e.kis[i], V(2.5 * sg, py, pz), A);

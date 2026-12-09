@@ -1107,7 +1107,9 @@ const hack_squat = {
     e.plate = kutu(7, 0.5, 5.4, M.govde, 0, 0, 0);
     e.plate.add(kutu(6.4, 0.12, 4.8, M.lastik, 0, 0.3, 0));
     e.base = [0, 1].map(() => boru(0.3, M.govde));
-    g.add(e.sirt, ...e.sh, ...e.rod, ...e.rail, e.plate, ...e.base);
+    e.gr = IKI.map(() => boru(0.2, M.lastik)); // the handles on the shoulder pads
+    e.grk = IKI.map(() => boru(0.16, M.govde));
+    g.add(e.sirt, ...e.sh, ...e.rod, ...e.rail, e.plate, ...e.base, ...e.gr, ...e.grk);
     return e;
   },
   poz(m, d, t, e) {
@@ -1169,10 +1171,12 @@ const hack_squat = {
     bagla(e.rod[3], S0.clone().add(V(-2.8, -0.4, -2.0)), V(-2.8, z0 + 0.1, S0.z - 3.5));
     bagla(e.rod[4], S0.clone().add(V(2.8, -0.4, 1.8)), V(2.8, z0 + 0.1, S0.z + 2.2));
     bagla(e.rod[5], S0.clone().add(V(-2.8, -0.4, 1.8)), V(-2.8, z0 + 0.1, S0.z + 2.2));
-    /* hands on the grips at the sides of the pad */
-    IKI.forEach(([q, sg]) => {
-      const hp = m.tasi('spine01', 3.3 * sg, 2.0, 0.6);
-      m.tut(q, hp, V(0, -1, 0), V(0, 0, 1), V(0.5 * sg, -0.3, -1));
+    /* hands on the handles that stick forward from the shoulder pads (they ride with the pads) */
+    IKI.forEach(([q, sg], i) => {
+      const hp = m.tasi('spine01', 2.75 * sg, 6.3, 1.5);
+      m.tut(q, hp, u.clone().negate(), nb.clone().negate().add(V(-0.35 * sg, 0, 0)).normalize(), V(0.7 * sg, -1, -0.2));
+      bagla(e.gr[i], hp.clone().addScaledVector(u, -0.7), hp.clone().addScaledVector(u, 0.7));
+      bagla(e.grk[i], hp.clone().addScaledVector(u, 0.7), e.sh[i].position);
     });
     m.yumruk(1);
     bakis(m, 28);

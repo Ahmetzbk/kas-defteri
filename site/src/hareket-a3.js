@@ -578,13 +578,17 @@ const pec_deck = {
     bagla(e.st[1], a.clone().addScaledVector(V(0, -1, 0), 0.5), V(0, e.z0 + 0.1, a.z - 1.0));
     const S0 = omuz(m, '.L');
     const yb = S0.y + 5.2;
-    const th = kar(-16, 100, d) * D;
-    const R = 4.3;
+    const th = kar(-16, 104, d) * D;
+    /* the arms nearly straight (elbows soft, ~25 degrees) at shoulder height, swung round the shoulder as one piece */
+    const l1 = m.h('lowerarm01.L').distanceTo(m.h('upperarm01.L'));
+    const l2 = m.h('wrist.L').distanceTo(m.h('lowerarm01.L'));
+    const R = Math.sqrt(l1 * l1 + l2 * l2 + 2 * l1 * l2 * Math.cos(25 * D)) + 0.75;
     IKI.forEach(([q, sg], i) => {
       const A = V(S0.x * sg, yb, S0.z);
       const dir = V(sg * Math.cos(th), 0, Math.sin(th));
       const G = V(S0.x * sg, S0.y - 0.1, S0.z).addScaledVector(dir, R);
-      m.tut(q, G, V(0, -1, 0), dir, V(0, -1, 0.3));
+      /* the elbow points back (and a little down), across the arm's line in the level plane */
+      m.tut(q, G, V(0, -1, 0), dir, V(sg * Math.sin(th), -0.3, -Math.cos(th)));
       const l = e.lv[i];
       l.cap.position.copy(A);
       bagla(l.rod, A, V(G.x, yb, G.z));
