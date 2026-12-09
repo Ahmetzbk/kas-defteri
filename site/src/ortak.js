@@ -3,6 +3,8 @@ import { HAREKETLER as H, GRUP, KAS } from './veri.js';
 import { sahne } from './sahne.js';
 import { tenKoy } from './maskot.js';
 import { t, sayi, tarih as tarihD, DIL, YER } from './dil.js';
+import { birimKaynak } from './birim.js';
+import { kaliciSakla } from './kalici.js';
 
 export const $ = (s, k = document) => k.querySelector(s);
 export const $$ = (s, k = document) => [...k.querySelectorAll(s)];
@@ -27,9 +29,13 @@ try {
 } catch {}
 let saklaF = () => {
   try {
-    localStorage.setItem('kd-site', JSON.stringify(D));
+    const j = JSON.stringify(D);
+    localStorage.setItem('kd-site', j);
+    kaliciSakla(j); // and into the app's own file (kalici.js)
   } catch {}
 };
+/* kg/lb and cm/in follow D.birim (see birim.js) */
+birimKaynak(() => D.birim);
 export const sakla = () => saklaF();
 /* a feature wraps the save (the account's sync): saklaSar((f0) => () => { ...; return f0(); }) */
 export const saklaSar = (s) => (saklaF = s(saklaF));

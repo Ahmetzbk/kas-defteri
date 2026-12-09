@@ -2,14 +2,19 @@
    Android Chrome offers its own install sheet (kept from beforeinstallprompt); iPhone has none, so the steps are told. */
 import { $ } from './ortak.js';
 import { t } from './dil.js';
+import { yerli } from './yerli.js';
 
 let teklif = null;
 const kurulu = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 const ios = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 
 export function uygulamaBasla() {
-  if ('serviceWorker' in navigator && location.protocol !== 'file:')
-    addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
+  if (!yerli() && 'serviceWorker' in navigator && location.protocol !== 'file:')
+    {
+      const kaydet = () => navigator.serviceWorker.register('/sw.js').catch(() => {});
+      // the app module may start after 'load' has already fired
+      document.readyState === 'complete' ? kaydet() : addEventListener('load', kaydet);
+    }
   addEventListener('beforeinstallprompt', (e) => {
     e.preventDefault();
     teklif = e;
@@ -19,7 +24,7 @@ export function uygulamaBasla() {
 
 /* the profile's block: nothing once it is installed */
 export function kurulumHtml() {
-  if (kurulu()) return '';
+  if (yerli() || kurulu()) return '';
   if (teklif) return `<div class="blok" style="gap:6px"><h3>${t('Uygulama olarak ekle')}</h3><button class="dug ikn" data-kur>${t('Ana ekrana ekle')}</button><p class="kck sol">${t('Simgesiyle açılır, salonda internet çekmese de çalışır.')}</p></div>`;
   if (ios())
     return `<div class="blok" style="gap:6px"><h3>${t('Uygulama olarak ekle')}</h3><p class="kck sol">${t("Safari'de alttaki <b>Paylaş</b> düğmesine dokun, sonra <b>Ana Ekrana Ekle</b>'yi seç. Simgesiyle açılır, salonda internet çekmese de çalışır.")}</p></div>`;
@@ -48,6 +53,7 @@ export function sesHazirla() {
 export function zil() {
   if (!ses) return;
   try {
+    if (ses.state === 'suspended') ses.resume().catch(() => {}); // the phone may have paused it while the screen slept
     const t0 = ses.currentTime;
     for (const [f, d] of [
       [880, 0],

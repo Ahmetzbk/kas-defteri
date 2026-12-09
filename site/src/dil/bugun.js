@@ -43,6 +43,10 @@ export default {
       'Your 1 workout is stored only in this browser. Save it to a file so it survives a new phone.',
       'Your {n} workouts are stored only in this browser. Save them to a file so they survive a new phone.',
     ),
+    '{n} antrenman yalnız bu telefonda duruyor. Bir dosyaya al, telefon değişse de kaybolmasın.': pl(
+      'Your 1 workout is stored only on this phone. Save it to a file so it survives a new phone.',
+      'Your {n} workouts are stored only on this phone. Save them to a file so they survive a new phone.',
+    ),
     'Yedeğini indir': 'Download backup',
     Öneri: 'Tip',
     Hepsi: 'All',
@@ -213,6 +217,10 @@ export default {
       'Tu entrenamiento está guardado solo en este navegador. Guárdalo en un archivo para no perderlo si cambias de móvil.',
       'Tus {n} entrenamientos están guardados solo en este navegador. Guárdalos en un archivo para no perderlos si cambias de móvil.',
     ),
+    '{n} antrenman yalnız bu telefonda duruyor. Bir dosyaya al, telefon değişse de kaybolmasın.': pl(
+      'Tu entrenamiento está guardado solo en este teléfono. Guárdalo en un archivo para no perderlo si cambias de móvil.',
+      'Tus {n} entrenamientos están guardados solo en este teléfono. Guárdalos en un archivo para no perderlos si cambias de móvil.',
+    ),
     'Yedeğini indir': 'Descargar copia',
     Öneri: 'Consejo',
     Hepsi: 'Todo',
@@ -376,6 +384,10 @@ export default {
     '{n} antrenman yalnız bu tarayıcıda duruyor. Bir dosyaya al, telefon değişse de kaybolmasın.': pl(
       'Dein Training liegt nur in diesem Browser. Speichere es in einer Datei, damit es bei einem neuen Handy nicht verloren geht.',
       'Deine {n} Trainings liegen nur in diesem Browser. Speichere sie in einer Datei, damit sie bei einem neuen Handy nicht verloren gehen.',
+    ),
+    '{n} antrenman yalnız bu telefonda duruyor. Bir dosyaya al, telefon değişse de kaybolmasın.': pl(
+      'Dein Training liegt nur auf diesem Handy. Speichere es in einer Datei, damit es bei einem neuen Handy nicht verloren geht.',
+      'Deine {n} Trainings liegen nur auf diesem Handy. Speichere sie in einer Datei, damit sie bei einem neuen Handy nicht verloren gehen.',
     ),
     'Yedeğini indir': 'Sicherung herunterladen',
     Öneri: 'Tipp',
@@ -541,6 +553,10 @@ export default {
       'Seu treino está guardado só neste navegador. Salve em um arquivo para não perder se trocar de celular.',
       'Seus {n} treinos estão guardados só neste navegador. Salve em um arquivo para não perder se trocar de celular.',
     ),
+    '{n} antrenman yalnız bu telefonda duruyor. Bir dosyaya al, telefon değişse de kaybolmasın.': pl(
+      'Seu treino está guardado só neste celular. Salve em um arquivo para não perder se trocar de celular.',
+      'Seus {n} treinos estão guardados só neste celular. Salve em um arquivo para não perder se trocar de celular.',
+    ),
     'Yedeğini indir': 'Baixar backup',
     Öneri: 'Dica',
     Hepsi: 'Todas',
@@ -704,6 +720,10 @@ export default {
     '{n} antrenman yalnız bu tarayıcıda duruyor. Bir dosyaya al, telefon değişse de kaybolmasın.': pl(
       'Ta séance est enregistrée uniquement dans ce navigateur. Garde-la dans un fichier pour ne pas la perdre si tu changes de téléphone.',
       'Tes {n} séances sont enregistrées uniquement dans ce navigateur. Garde-les dans un fichier pour ne pas les perdre si tu changes de téléphone.',
+    ),
+    '{n} antrenman yalnız bu telefonda duruyor. Bir dosyaya al, telefon değişse de kaybolmasın.': pl(
+      'Ta séance est enregistrée uniquement sur ce téléphone. Garde-la dans un fichier pour ne pas la perdre si tu changes de téléphone.',
+      'Tes {n} séances sont enregistrées uniquement sur ce téléphone. Garde-les dans un fichier pour ne pas les perdre si tu changes de téléphone.',
     ),
     'Yedeğini indir': 'Télécharger la sauvegarde',
     Öneri: 'Conseil',

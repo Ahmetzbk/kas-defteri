@@ -4,6 +4,7 @@ import { HAREKET, sure } from './hareket.js';
 import { cizgi, bas, sayi } from './gelisim.js';
 import { $, $$, ek, kac, D, G, S, sv, sakla, git, zorluk, kart, sahneKur, sahneHtml, aciHtml, aciKur, aciKas, ARKAK, anaKas, gecmis, grafik, bolumHtml, bolumKur } from './ortak.js';
 import { t, DIL, sayi as sy, tarih as td } from './dil.js';
+import { agYaz, agB, kgdan, kgGir, kgSakla } from './birim.js';
 
 const tx = t; /* t is shadowed by a local in some functions below */
 const yaz1 = (n) => sy(n, { maximumFractionDigits: 1 });
@@ -108,8 +109,8 @@ export const anlatim = (h) => `<div class="blok"><h2>${t('Nasıl yapılır')}</h
 export function nokta(l) {
   if (!l.some((x) => x.kgli)) return { n: l.map((x) => ({ t: x.t, v: x.v })), birim: t('tekrar'), ad: t('En iyi set') };
   const k = l.filter((x) => x.kgli && x.v > 0);
-  const son = (x) => `${x.iyi.kg} kg × ${x.iyi.t}`;
-  return sv() === 1 ? { n: k.map((x) => ({ t: x.t, v: parseFloat(String(x.iyi.kg).replace(',', '.')), ek: t('{n} tekrar', { n: x.iyi.t }) })), birim: 'kg', ad: t('En iyi setin kilosu') } : { n: k.map((x) => ({ t: x.t, v: x.v, ek: son(x) })), birim: 'kg', ad: t('Tahmini 1 tekrar maksimum') };
+  const son = (x) => `${agYaz(x.iyi.kg)} × ${x.iyi.t}`;
+  return sv() === 1 ? { n: k.map((x) => ({ t: x.t, v: kgdan(x.iyi.kg), ek: t('{n} tekrar', { n: x.iyi.t }) })), birim: agB(), ad: t('En iyi setin kilosu') } : { n: k.map((x) => ({ t: x.t, v: kgdan(x.v), ek: son(x) })), birim: agB(), ad: t('Tahmini 1 tekrar maksimum') };
 }
 
 let bolum = 'nasil';
@@ -169,8 +170,8 @@ function kayit(k, h) {
   const kgli = h.alet !== 'vucut';
   const v = n?.n.map((x) => x.v) || [];
   const fark = v.length > 1 ? v[v.length - 1] - v[0] : 0;
-  const yaz = (x) => x.set.map((y) => (y.kg ? sy(sayi(y.kg)) + ' kg × ' : '') + y.t + (h.sure ? ' ' + t('sn') : '')).join(', ');
-  k.innerHTML = `${G.ornek ? `<p class="not">${t('Örnek kayıt açık. Kapatmak için Gelişim sayfasına git.')}</p>` : `<form class="kutu" id="hizli"><h2>${t('Bugün ne yaptın?')}</h2><div class="kiloyaz uclu"><label><span class="gizli">${t('Set sayısı')}</span><input name="set" inputmode="numeric" maxlength="2" value="${son ? son.set.length : 3}"><i>${t('set')}</i></label>${kgli ? `<label><span class="gizli">${t('Kilo')}</span><input name="kg" inputmode="decimal" maxlength="6" placeholder="0" value="${son?.set[0].kg || ''}"><i>kg</i></label>` : ''}<label><span class="gizli">${h.sure ? t('Süre') : t('Tekrar')}</span><input name="t" inputmode="numeric" maxlength="3" placeholder="0" value="${son ? son.set[0].t : ''}"><i>${h.sure ? t('sn') : t('tkr')}</i></label><button class="dug tam">${t('Kaydet')}</button></div></form>`}
+  const yaz = (x) => x.set.map((y) => (sayi(y.kg) ? agYaz(y.kg) + ' × ' : '') + y.t + (h.sure ? ' ' + t('sn') : '')).join(', ');
+  k.innerHTML = `${G.ornek ? `<p class="not">${t('Örnek kayıt açık. Kapatmak için Gelişim sayfasına git.')}</p>` : `<form class="kutu" id="hizli"><h2>${t('Bugün ne yaptın?')}</h2><div class="kiloyaz uclu"><label><span class="gizli">${t('Set sayısı')}</span><input name="set" inputmode="numeric" maxlength="2" value="${son ? son.set.length : 3}"><i>${t('set')}</i></label>${kgli ? `<label><span class="gizli">${t('Kilo')}</span><input name="kg" inputmode="decimal" maxlength="6" placeholder="0" value="${kac(kgGir(son?.set[0].kg))}"><i>${agB()}</i></label>` : ''}<label><span class="gizli">${h.sure ? t('Süre') : t('Tekrar')}</span><input name="t" inputmode="numeric" maxlength="3" placeholder="0" value="${son ? son.set[0].t : ''}"><i>${h.sure ? t('sn') : t('tkr')}</i></label><button class="dug tam">${t('Kaydet')}</button></div></form>`}
     ${v.length ? `<div class="kutular"><div><b class="say">${yaz1(v[v.length - 1])}</b><span>${t('son, {b}', { b: n.birim })}</span></div><div><b class="say">${yaz1(Math.max(...v))}</b><span>${t('en iyi, {b}', { b: n.birim })}</span></div><div><b class="say">${fark > 0 ? '+' : ''}${yaz1(fark)}</b><span>${t('ilk kayıttan beri')}</span></div></div>` : ''}
     ${v.length > 1 ? `<div class="blok"><h2>${n.ad}</h2><div class="grafik" id="gr"></div></div>` : ''}
     ${l.length ? `<div class="blok"><h2>${t('Kayıtlar')}</h2><div class="tablo-k"><table><tbody>${[...l].reverse().slice(0, 30).map((x) => `<tr><td>${tarih(x.t, { day: 'numeric', month: 'short' })}</td><td class="say">${yaz(x)}</td></tr>`).join('')}</tbody></table></div></div>` : `<p class="sol">${t('Henüz kayıt yok. Buradan ya da antrenmandan yazdığın her set burada birikir.')}</p>`}`;
@@ -180,10 +181,10 @@ function kayit(k, h) {
     e.preventDefault();
     const a = new FormData(f);
     const t = Math.round(sayi(a.get('t')));
-    const kg = kgli ? sayi(a.get('kg')) : 0;
+    const kg = kgli ? kgSakla(a.get('kg')) : '';
     const adet = Math.max(1, Math.min(12, Math.round(sayi(a.get('set'))) || 1));
     if (!(t > 0)) return f.t.focus();
-    const set = Array.from({ length: adet }, () => ({ kg: kg ? String(kg).replace('.', ',') : '', t: String(t), kal: null }));
+    const set = Array.from({ length: adet }, () => ({ kg, t: String(t), kal: null }));
     const simdi = Date.now();
     const bugun = D.gecmis.find((x) => x.serbest && bas(x.t) === bas(simdi));
     const var_ = bugun?.har.find((x) => x.h === h.id);

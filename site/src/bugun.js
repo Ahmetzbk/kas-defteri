@@ -1,5 +1,6 @@
 /* Bugün: the home. What is next, how the week goes, one piece of advice. */
 import { HAREKETLER as H, GRUP } from './veri.js';
+import { yerli } from './yerli.js';
 import { dakika, gunAd } from './program.js';
 import { pzt, bas, seri, oneriler, yorgunluk, toparlanma, sonraki, tonaj } from './gelisim.js';
 import { yedekGerek, yedekKur } from './yedek.js';
@@ -8,6 +9,7 @@ import { bugunku, vakitHtml, vakitKur } from './vakit.js';
 import { donguMu, plan, siradaki, haftalik, donguMetin, bugunNe, elGun, elKoy } from './takvim.js';
 import { kartHtml as beslenmeKart, kartKur as beslenmeKur } from './beslenme.js';
 import { t, tarih, YER, sayi as sayiYaz } from './dil.js';
+import { agYaz, kgMetin, kgdan } from './birim.js';
 import { $, $$, ek, kac, D, G, gecmis, sahneKur, sahneHtml, aciHtml, aciKur, GUNK, kucuk, tkr, TIK, sakla, tabaka } from './ortak.js';
 
 export const onrHtml = (o) => `<div class="onr ${o.tip === 'iyi' ? 'art' : ''}"><b>${o.ad}</b>${o.metin}${o.id ? ` <a href="#hareket-${o.id}">${t('Harekete bak')}</a>` : ''}</div>`;
@@ -62,13 +64,13 @@ export function bugun() {
   const kgOn = (x) => {
     const o = sonraki(l, x, simdi);
     if (!o?.kg) return '';
-    return ` · <b class="${o.yon > 0 ? 'yuk' : o.yon < 0 ? 'dus' : ''}">${o.kg} kg${o.yon > 0 ? ' ↑' : o.yon < 0 ? ' ↓' : ''}</b>`;
+    return ` · <b class="${o.yon > 0 ? 'yuk' : o.yon < 0 ? 'dus' : ''}">${agYaz(o.kg)}${o.yon > 0 ? ' ↑' : o.yon < 0 ? ' ↓' : ''}</b>`;
   };
   /* the last time this same day was trained */
   const gecen = !acik && !off ? [...l].reverse().find((o) => o.gun === i && !o.serbest) : null;
   const gecenMetin = (o) => {
-    const v = { g: tarih(new Date(o.t), { day: 'numeric', month: 'short' }), s: o.har.reduce((a, x) => a + x.set.length, 0), k: sayiYaz(Math.round(tonaj(o))) };
-    return Math.round(tonaj(o)) ? t('Geçen sefer ({g}): {s} set, {k} kg toplam yük.', v) : t('Geçen sefer ({g}): {s} set.', v);
+    const v = { g: tarih(new Date(o.t), { day: 'numeric', month: 'short' }), s: o.har.reduce((a, x) => a + x.set.length, 0), k: sayiYaz(Math.round(kgdan(tonaj(o)))) };
+    return Math.round(tonaj(o)) ? kgMetin(t('Geçen sefer ({g}): {s} set, {k} kg toplam yük.', v)) : t('Geçen sefer ({g}): {s} set.', v);
   };
   const afUst = off ? t('Bugün off') : acik ? t('Yarım kalan antrenman') : t('Sıradaki antrenman');
   const afAd = off ? t('Dinlen') : gunAd(g.ad);
@@ -79,11 +81,11 @@ export function bugun() {
       <div class="siradaki"${off ? ' hidden' : ''}><div class="bilgiler"><span>${t('{n} hareket', { n: g.har.length })}</span><span>${t('{n} set', { n: setler })}</span><span>${t('yaklaşık {n} dk', { n: dakika(g) })}</span></div>${acik ? '' : vakitHtml(i)}<p class="sol">${gr}</p>${gecen ? `<p class="kck sol">${gecenMetin(gecen)}</p>` : ''}<a class="dug tam" href="#antrenman">${acik ? t('Devam et') : t('Antrenmana başla')}</a></div>
       ${donguMu(p) ? takvimHtml(p, l, simdi, h0, bu) : `<div class="kutu"><div class="satir"><h2>${t('Bu hafta')}</h2><span class="sol say">${t('{a} / {b} antrenman', { a: bu.filter((o) => !o.serbest).length, b: p.gunler.length })}</span></div><ol class="hafta">${gunler}</ol><p class="kck sol">${s > 1 ? t('{n} haftadır ara vermeden çalışıyorsun.', { n: s }) + ' ' : ''}${t('Bir güne dokunup değiştirebilirsin.')}</p></div>`}
       ${beslenmeKart()}
-      ${!G.ornek && yedekGerek() ? `<div class="onr" id="yedek-hatir"><b>${t('Kayıtlarını yedekle')}</b>${t('{n} antrenman yalnız bu tarayıcıda duruyor. Bir dosyaya al, telefon değişse de kaybolmasın.', { n: D.gecmis.length })} <button class="cip" data-yedek-al>${t('Yedeğini indir')}</button></div>` : ''}
+      ${!G.ornek && yedekGerek() ? `<div class="onr" id="yedek-hatir"><b>${t('Kayıtlarını yedekle')}</b>${t(yerli() ? '{n} antrenman yalnız bu telefonda duruyor. Bir dosyaya al, telefon değişse de kaybolmasın.' : '{n} antrenman yalnız bu tarayıcıda duruyor. Bir dosyaya al, telefon değişse de kaybolmasın.', { n: D.gecmis.length })} <button class="cip" data-yedek-al>${t('Yedeğini indir')}</button></div>` : ''}
       ${toparHtml(l, simdi)}
       ${on ? `<div class="blok"><div class="satir"><h2>${t('Öneri')}</h2><a href="#gelisim">${t('Hepsi')}</a></div>${onrHtml(on)}</div>` : ''}
       <div class="blok"><h2>${t('Bugünün hareketleri')}</h2><div class="gun-sira">${g.har.map((x) => `<a href="#hareket-${x.h}">${kucuk(x.h)}<b>${t(H[x.h].ad)}</b><span class="sol kck say">${x.set} × ${tkr(x)}${x.sure ? ' ' + t('sn') : ''}${kgOn(x)}</span></a>`).join('')}</div>${g.har.some((x) => sonraki(l, x, simdi)?.kg) ? `<p class="kck sol">${t('Kilolar, bu hareketlerdeki son antrenmanlarına göre önerildi. Antrenmanda nedenini görürsün.')}</p>` : ''}</div>
-      <p class="kaynak">${t('Demo: kayıtların yalnız bu tarayıcıda durur.')}</p>
+      <p class="kaynak">${t(yerli() ? 'Kayıtların yalnız bu telefonda durur.' : 'Demo: kayıtların yalnız bu tarayıcıda durur.')}</p>
     </div></div></section>`;
   const sk = () => (off ? sahneKur($('#sahne'), null, {}) : sahneKur($('#sahne'), ilk ? ilk.h : null, ilk ? H[ilk.h].k : {}, 0, true));
   sk();

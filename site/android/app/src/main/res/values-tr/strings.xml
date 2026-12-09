@@ -1,0 +1,6 @@
+<?xml version='1.0' encoding='utf-8'?>
+<!-- the name under the icon on a Turkish phone; everywhere else "Boga" -->
+<resources>
+    <string name="app_name">Kas Defteri</string>
+    <string name="title_activity_main">Kas Defteri</string>
+</resources>

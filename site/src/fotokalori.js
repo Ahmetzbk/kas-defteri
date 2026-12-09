@@ -7,6 +7,7 @@ import { besinAra, besinBul, hesapla } from './yemek.js';
 import { $, $$, D, kac, tabaka } from './ortak.js';
 import { t, DIL, sayi } from './dil.js';
 import { yzAcik } from './yz.js';
+import { adres } from './sunucu.js';
 
 const EN = 1024;
 
@@ -68,7 +69,7 @@ export function fotoKur(dug, ekle) {
         let v = null;
         let kod = 0;
         try {
-          const r = await fetch('/yz/foto', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ dil: DIL, resim: resim.b64, tur: 'image/jpeg' }) });
+          const r = await fetch(adres('/yz/foto'), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ dil: DIL, resim: resim.b64, tur: 'image/jpeg' }) });
           kod = r.status;
           if (r.ok) v = await r.json();
         } catch {}

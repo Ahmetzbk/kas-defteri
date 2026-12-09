@@ -1,6 +1,6 @@
 // node test/worker.test.mjs : the Worker's rules, against a fake D1
 import assert from 'node:assert/strict';
-import w, { OLAYLAR, GUNLUK_GORUS, esit } from '../worker/kas.js';
+import w, { OLAYLAR, GUNLUK_GORUS, GUNLUK_HATA, esit, hataTemiz } from '../worker/kas.js';
 
 const gun = new Date().toISOString().slice(0, 10);
 const yeniDB = () => {
@@ -61,6 +61,54 @@ assert.equal(esit('abc', 'abc'), true);
 assert.equal(esit('abc', 'abd'), false);
 assert.equal(esit('abc', 'abcd'), false);
 assert.equal((await w.fetch(new Request(O + '/'), env)).status, 200, 'static files pass through');
+
+/* errors: one row a day per message and place, with a count; nothing personal survives */
+{
+  const rows = new Map();
+  const DB = {
+    prepare(sql) {
+      return {
+        bind: (...a) => ({
+          run: async () => {
+            const k = a[0] + '|' + a[1] + '|' + a[2];
+            if (/^UPDATE hata/.test(sql)) {
+              if (!rows.has(k)) return { meta: { changes: 0 } };
+              rows.get(k).n++;
+              return { meta: { changes: 1 } };
+            }
+            if (/INSERT INTO hata/.test(sql)) rows.set(k, { gun: a[0], mesaj: a[1], yer: a[2], yigin: a[3], ekran: a[4], ortam: a[5], n: 1 });
+            return { meta: { changes: 1 } };
+          },
+          first: async () => ({ c: [...rows.values()].filter((r) => r.gun === a[0]).length }),
+        }),
+      };
+    },
+  };
+  const e2 = { DB, ASSETS: env.ASSETS };
+  const hp = (v, ek = {}) => w.fetch(new Request(O + '/hata', { method: 'POST', headers: { origin: O, 'content-type': 'application/json', ...ek }, body: JSON.stringify(v) }), e2);
+  const h = { m: "TypeError: x is undefined for ali@example.com", y: 'https://kas.example/js/app.js?v=3:1:2345', s: 'at f (https://kas.example/js/app.js:1:2345)', e: '#Antrenman', o: 'app' };
+  assert.equal((await hp(h)).status, 204);
+  assert.equal((await hp(h)).status, 204);
+  assert.equal(rows.size, 1, 'the same error is one row');
+  const r = [...rows.values()][0];
+  assert.equal(r.n, 2);
+  assert.equal(r.mesaj, 'TypeError: x is undefined for <e>');
+  assert.equal(r.yer, '/js/app.js:1:2345');
+  assert.equal(r.ekran, 'antrenman');
+  assert.equal(r.ortam, 'app');
+  assert.equal(hataTemiz('id 12345678 at capacitor://localhost/x#a', 99), 'id <n> at /x');
+  assert.equal((await hp({ m: '' })).status, 400);
+  assert.equal((await hp(h, { origin: 'https://baska.example' })).status, 403);
+  for (let i = 0; i < GUNLUK_HATA + 5; i++) await hp({ m: 'e' + i });
+  assert.equal(rows.size, GUNLUK_HATA, 'a daily cap');
+  assert.equal((await w.fetch(new Request(O + '/hata'), e2)).status, 405);
+  /* the app may send it across origins; the owner's report never answers another origin */
+  const pre = await w.fetch(new Request(O + '/hata', { method: 'OPTIONS', headers: { origin: 'https://localhost' } }), e2);
+  assert.equal(pre.headers.get('access-control-allow-origin'), 'https://localhost');
+  const rap = await w.fetch(new Request(O + '/rapor?k=x', { headers: { origin: 'https://localhost' } }), e2);
+  assert.equal(rap.headers.get('access-control-allow-origin'), null);
+  assert.equal((await w.fetch(new Request(O + '/x', { method: 'OPTIONS', headers: { origin: 'http://localhost' } }), e2)).status !== 204, true);
+}
 
 env = { ASSETS: env.ASSETS }; // no DB: nothing happens
 assert.equal(await kod(post('/olay', { ad: 'ac' })), 204);

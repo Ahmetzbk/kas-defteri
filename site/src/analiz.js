@@ -5,6 +5,7 @@ import { hacim } from './program.js';
 import { cizgi, yapilan, sayi, pzt, sonraki } from './gelisim.js';
 import { nedenAd, bolgeAd } from './atla.js';
 import { t, sayi as sayiYaz } from './dil.js';
+import { setYaz as setB, agYaz, kgMetin, kgdan } from './birim.js';
 /* HTML escape (the same as ortak.js's kac, which needs the DOM and so cannot load in node) */
 const kac = (x) => String(x).replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
 
@@ -96,8 +97,8 @@ export function analiz(o, gecmis, prog) {
 
 const say = (n) => sayiYaz(n, { maximumFractionDigits: 1 });
 const isaret = (n) => (n > 0 ? '+' : n < 0 ? '−' : '') + say(Math.abs(n));
-const setMetin = (s) => (sayi(s.kg) > 0 ? `${s.kg} kg × ${s.t}` : String(s.t));
-const setYaz = (s) => (sayi(s.kg) > 0 ? `${kac(s.kg)} kg × ${kac(s.t)}` : kac(s.t));
+const setMetin = (s) => setB(s);
+const setYaz = (s) => kac(setB(s));
 const DURUM = { yarida: () => t('Yarıda bırakıldı'), ileri: () => t('İlerledi'), ayni: () => t('Aynı'), geri: () => t('Geriledi'), yeni: () => t('İlk kez'), atlandi: () => t('Atlandı') };
 
 export function analizHtml(a) {
@@ -105,7 +106,7 @@ export function analizHtml(a) {
   const k = a.karsi;
   if (k.onceki) {
     const p = k.onceki;
-    s += `<p class="an-k">${kac(t('Geçen seferle: {set} set ({fs}), {ton} kg ({ft}), {dk} dk ({fd}).', { set: say(k.set), fs: isaret(k.set - p.set), ton: say(Math.round(k.ton)), ft: isaret(Math.round(k.ton - p.ton)), dk: say(k.dk), fd: isaret(k.dk - p.dk) }))}</p>`;
+    s += `<p class="an-k">${kac(kgMetin(t('Geçen seferle: {set} set ({fs}), {ton} kg ({ft}), {dk} dk ({fd}).', { set: say(k.set), fs: isaret(k.set - p.set), ton: say(Math.round(kgdan(k.ton))), ft: isaret(Math.round(kgdan(k.ton)) - Math.round(kgdan(p.ton))), dk: say(k.dk), fd: isaret(k.dk - p.dk) })))}</p>`;
   } else s += `<p class="an-k">${kac(t('Bu antrenmanın ilk kaydı. Sonraki sefer bununla karşılaştırılacak.'))}</p>`;
   s += '<ul class="an-l">';
   for (const h of a.hareketler) {
@@ -118,7 +119,7 @@ export function analizHtml(a) {
     if (h.rir !== null) r += ` <span class="rir">${kac(t('ort. {n} tekrar kala', { n: say(h.rir) }))}</span>`;
     r += ` <em class="du">${kac(DURUM[h.durum]())}</em>`;
     if (h.ek) r += ` <i class="ek">${kac(t('Bugünlük'))}</i>`;
-    if (h.sonra) r += ` <span class="sn">${kac(t('sonraki: {x}', { x: h.sonra.kg + ' kg' + (h.sonra.yon > 0 ? ' ↑' : h.sonra.yon < 0 ? ' ↓' : '') }))}</span>`;
+    if (h.sonra) r += ` <span class="sn">${kac(t('sonraki: {x}', { x: agYaz(h.sonra.kg) + (h.sonra.yon > 0 ? ' ↑' : h.sonra.yon < 0 ? ' ↓' : '') }))}</span>`;
     if (h.neden) r += ` <span class="nd">${kac(nedenAd(h.neden))}${h.neden === 'agri' && h.bolge ? ' · ' + kac(bolgeAd(h.bolge)) : ''}</span>`;
     s += r + '</li>';
   }

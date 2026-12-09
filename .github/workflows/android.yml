@@ -1,0 +1,36 @@
+# Builds the Android test app (a debug APK) on every push to main, or by hand from the Actions tab.
+# The APK is kept as the run's artifact "boga-debug" for 14 days: download it, unzip, open it on the phone.
+name: android
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: site
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install pillow
+      - run: npm ci
+      # the site as it is served (dist/), then copied into the Android project
+      - run: python tools/yayin.py https://kas-defteri.ozbekahmet329.workers.dev
+      - run: npx cap sync android
+      - run: chmod +x android/gradlew && cd android && ./gradlew assembleDebug --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: boga-debug
+          path: site/android/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 14

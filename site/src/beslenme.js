@@ -2,11 +2,14 @@
    and the small card on Bugün. The reading and the numbers are in yemek.js; the foods in besin-veri.js.
    Tone: neutral. Over the target is not red and is not scolded; nothing counts days of eating less. */
 import { BESINLER } from './besin-veri.js';
+import { yerli } from './yerli.js';
 import { yemekCoz, besinBul, hesapla, miktarYaz, birimAd, adimla, porsiyonG, hedefHesap, gunAnahtar, gunKaydir, anahtarT, ogunSaat, OGUN, gunToplam, enCok, yemekKirp, AKTIVITE, ogunlerimListe, ogunlerimKirp, ogunKopya, suToplam, OGUNLERIM_EN } from './yemek.js';
 import { kodTemiz, offAdres, offCevap, kodluBesin } from './barkod.js';
 import { $, $$, ek, kac, D, sakla, tabaka, TIK } from './ortak.js';
 import { t, sayi, tarih, YER } from './dil.js';
+import { agB, agYaz, boyYaz, kgdan, kgya, kgGir, kgMetin, lbMi, inMi, ftInCm, cmFtIn } from './birim.js';
 import { sesVar, dinle } from './ses.js';
+import { CapacitorBarcodeScanner, CapacitorBarcodeScannerTypeHint, CapacitorBarcodeScannerScanOrientation } from '@capacitor/barcode-scanner';
 import { fotoKur } from './fotokalori.js';
 import { harcamaTahmin, eksikMetin } from './harcama.js';
 
@@ -149,7 +152,7 @@ export function girdiKur(f, gunF, sonra) {
     const durum = $('.bsl-durum', f);
     mik.setAttribute('aria-pressed', 'true');
     mik.setAttribute('aria-label', t('Dinlemeyi bitir'));
-    durum.textContent = t('Dinliyorum… Söylediğin, tarayıcının ses tanıma hizmetine gider.');
+    durum.textContent = t(yerli() ? 'Dinliyorum… Söylediğin, telefonun ses tanıma hizmetine gider.' : 'Dinliyorum… Söylediğin, tarayıcının ses tanıma hizmetine gider.');
     durdur = dinle({
       ara: (t) => (inp.value = birles(t)),
       son: (t) => {
@@ -298,7 +301,8 @@ const BK_MESAJ = {
 /* the rear camera where the browser reads barcodes (Chrome on Android), the number typed everywhere. A product found
    is kept as an own food, so the second scan needs no connection. `koy(food, message)` puts it into the box. */
 function barkodAc(koy) {
-  const kamVar = 'BarcodeDetector' in window && !!navigator.mediaDevices?.getUserMedia;
+  const tara = yerli(); // in the app the native scanner is used: the web view's BarcodeDetector is not
+  const kamVar = !tara && 'BarcodeDetector' in window && !!navigator.mediaDevices?.getUserMedia;
   let akis = null;
   let saat = 0;
   let mesgul = false;
@@ -306,9 +310,10 @@ function barkodAc(koy) {
     t('Barkod'),
     `<div class="blok bsl-bk">
       ${kamVar ? `<div class="bsl-kam"><video muted playsinline aria-label="${t('Kamera')}"></video><span class="bsl-kam-c" aria-hidden="true"></span></div>` : ''}
+      ${tara ? `<button type="button" class="dug ikn" data-bk-tara>${IK_BARKOD}${t('Barkodu okut')}</button>` : ''}
       <form class="bsl-gir" id="bk-f" novalidate><label for="bk-kod" class="bsl-alan-et">${t('Barkod numarası')}</label>
         <div class="bsl-satir"><input id="bk-kod" type="text" inputmode="numeric" maxlength="16" autocomplete="off" enterkeyhint="search" placeholder="8690000000000" aria-describedby="bk-ip"><button class="dug" type="submit">${t('Bul')}</button></div>
-        <p class="kck sol" id="bk-ip">${kamVar ? t('Barkodu çerçeveye getir ya da altındaki numarayı yaz.') : t('Barkodun altındaki numarayı yaz.')}</p></form>
+        <p class="kck sol" id="bk-ip">${kamVar ? t('Barkodu çerçeveye getir ya da altındaki numarayı yaz.') : tara ? t('Okut düğmesine bas ya da altındaki numarayı yaz.') : t('Barkodun altındaki numarayı yaz.')}</p></form>
       <p class="bsl-durum" id="bk-d" role="status" aria-live="polite"></p>
       <div class="bsl-iki-dug" id="bk-yok" hidden>${kamVar ? `<button type="button" class="dug ikn" data-bk-yeniden>${t('Yeniden okut')}</button>` : ''}<button type="button" class="dug ikn" data-bk-kendi>${t('Kendi besinin olarak ekle')}</button></div>
       <p class="kaynak">${t('Ürün bilgisi: Open Food Facts (ODbL). Değerleri gönüllüler paketten yazar; paketle karşılaştır.')}</p></div>`,
@@ -405,9 +410,31 @@ function barkodAc(koy) {
           durum.textContent = t('Kamera açılamadı. Barkodun altındaki numarayı yaz.');
         }
       };
+      /* the native scanner; cancelled, denied or unreadable leaves the typed field */
+      const okut = async () => {
+        yok.hidden = true;
+        durum.textContent = '';
+        let kod = '';
+        try {
+          const o = await CapacitorBarcodeScanner.scanBarcode({ hint: CapacitorBarcodeScannerTypeHint.ALL, scanButton: false, scanOrientation: CapacitorBarcodeScannerScanOrientation.ADAPTIVE });
+          kod = kodTemiz(o?.ScanResult);
+        } catch (e) {
+          // a cancel comes as an error too: only a real failure gets the message
+          if (d.open && !/cancel|iptal/i.test(`${e?.message} ${e?.code}`)) durum.textContent = t('Kamera açılamadı. Barkodun altındaki numarayı yaz.');
+        }
+        if (!d.open) return;
+        if (kod) {
+          inp.value = kod;
+          return ara(kod);
+        }
+        inp.focus();
+      };
+      const taraDug = $('[data-bk-tara]', d);
+      if (taraDug) taraDug.onclick = okut;
       const yeniden = $('[data-bk-yeniden]', d);
       if (yeniden) yeniden.onclick = kamera;
       if (kamVar) kamera();
+      else if (tara) okut();
       else setTimeout(() => inp.focus(), 50);
     },
   );
@@ -798,7 +825,7 @@ function olcumHtml(v, kg) {
   const o = harcamaTahmin(D.yemek, D.kilo, Date.now());
   const h = hedefHesap({ ...v, olcum: null }, kg);
   if (!o.kcal) return `<h2>${t('Gerçek harcaman')}</h2><p class="kck sol">${t('Yediklerini ve kilonu birkaç hafta yazınca gerçek harcamanı hesaplarız.')} ${eksikMetin(o)}</p>${v.olcum ? `<button type="button" class="dug ikn tam" data-olcum="0">${t('Formüle dön')}</button>` : ''}`;
-  const yon = o.haftalik > 0.05 ? t('haftada {n} kg alırken', { n: yaz1(o.haftalik) }) : o.haftalik < -0.05 ? t('haftada {n} kg verirken', { n: yaz1(-o.haftalik) }) : t('kilon sabitken');
+  const yon = o.haftalik > 0.05 ? kgMetin(t('haftada {n} kg alırken', { n: yaz1(kgdan(o.haftalik)) })) : o.haftalik < -0.05 ? kgMetin(t('haftada {n} kg verirken', { n: yaz1(kgdan(-o.haftalik)) })) : t('kilon sabitken');
   return `<h2>${t('Gerçek harcaman')}</h2>
     <p class="sol say">${t('Son 4 haftada günde ortalama {alim} yedin, {yon}. Buna göre harcaman yaklaşık {harcama}{formul}.', { alim: `<b>${sayiYaz(o.alim)} kcal</b>`, yon, harcama: `<b>${sayiYaz(o.kcal)} kcal</b>`, formul: h ? '; ' + t('formül {n} diyor', { n: sayiYaz(h.formul) }) : '' })}</p>
     <p class="kck sol">${o.guven === 'iyi' ? t('Yeterince kayıt var.') : t('Kayıt arttıkça daha doğru olur.')} ${t('{gun} tam gün, {tarti} tartı.', { gun: o.gun, tarti: o.tarti })} ${t('Eksik yazılan günler sonucu düşürür.')}</p>
@@ -812,9 +839,9 @@ export function hedefAc(sonra) {
     t('Hedefim'),
     `<form class="blok bsl-form bsl-hf" novalidate>
       <div class="bsl-uc">
-        <div class="bsl-alan"><label for="hf-boy">${t('Boy')}</label><div class="bsl-birimli"><input id="hf-boy" inputmode="numeric" maxlength="3" autocomplete="off" placeholder="175" value="${v.boy ?? ''}"><i>cm</i></div></div>
+        <div class="bsl-alan"><label for="${inMi() ? 'hf-ft' : 'hf-boy'}">${t('Boy')}</label><div class="bsl-birimli">${inMi() ? `<input id="hf-ft" inputmode="numeric" maxlength="1" autocomplete="off" placeholder="5" value="${v.boy ? cmFtIn(v.boy)[0] : ''}"><i>′</i><input id="hf-in" inputmode="numeric" maxlength="2" autocomplete="off" placeholder="9" aria-label="${t('Boy')} (in)" value="${v.boy ? cmFtIn(v.boy)[1] : ''}"><i>″</i>` : `<input id="hf-boy" inputmode="numeric" maxlength="3" autocomplete="off" placeholder="175" value="${v.boy ?? ''}"><i>cm</i>`}</div></div>
         <div class="bsl-alan"><label for="hf-yas">${t('Yaş')}</label><div class="bsl-birimli"><input id="hf-yas" inputmode="numeric" maxlength="3" autocomplete="off" placeholder="30" value="${v.yas ?? ''}"></div></div>
-        <div class="bsl-alan"><label for="hf-kilo">${t('Kilo')}</label><div class="bsl-birimli"><input id="hf-kilo" inputmode="decimal" maxlength="5" autocomplete="off" placeholder="75" value="${kg0 != null ? sayi(kg0, { useGrouping: false }) : ''}"><i>kg</i></div></div>
+        <div class="bsl-alan"><label for="hf-kilo">${t('Kilo')}</label><div class="bsl-birimli"><input id="hf-kilo" inputmode="decimal" maxlength="5" autocomplete="off" placeholder="${lbMi() ? '165' : '75'}" value="${kg0 != null ? kgGir(kg0) : ''}"><i>${agB()}</i></div></div>
       </div>
       <fieldset class="bsl-fs"><legend>${t('Cinsiyet')}</legend><div class="ikili" role="group" aria-label="${t('Cinsiyet')}">${[['e', t('Erkek')], ['k', t('Kadın')]].map(([x, ad]) => `<button type="button" data-cins="${x}" aria-pressed="${x === v.cins}">${ad}</button>`).join('')}</div></fieldset>
       <fieldset class="bsl-fs"><legend>${t('Ne kadar hareketlisin?')}</legend><div class="secenek bsl-akt">${AKTIVITE.map(([x, ad, alt]) => `<button type="button" data-akt="${x}" aria-pressed="${x === v.aktivite}"><span><b>${ad}</b><small>${alt}</small></span><i class="tk" aria-hidden="true">${TIK}</i></button>`).join('')}</div></fieldset>
@@ -827,9 +854,9 @@ export function hedefAc(sonra) {
     (d, kapat) => {
       const say0 = (s) => parseFloat(String(s).replace(',', '.'));
       const oku = () => {
-        v.boy = say0($('#hf-boy', d).value) || null;
+        v.boy = (inMi() ? ftInCm(say0($('#hf-ft', d).value), say0($('#hf-in', d).value)) : say0($('#hf-boy', d).value)) || null; // always cm
         v.yas = say0($('#hf-yas', d).value) || null;
-        return say0($('#hf-kilo', d).value) || null;
+        return kgya(say0($('#hf-kilo', d).value) || 0) || null; // always kg
       };
       const ciz = () => {
         const kg = oku();
@@ -851,11 +878,11 @@ export function hedefAc(sonra) {
         const h = $('.bsl-hata', d);
         $$('input', d).forEach((i) => i.removeAttribute('aria-invalid'));
         const yanlis = !(v.boy >= 120 && v.boy <= 230)
-          ? ['#hf-boy', t('Boyunu 120 ile 230 cm arasında yaz.')]
+          ? [inMi() ? '#hf-ft' : '#hf-boy', t('Boyunu {a} ile {b} arasında yaz.', { a: boyYaz(120), b: boyYaz(230) })]
           : !(v.yas >= 13 && v.yas <= 100)
             ? ['#hf-yas', t('Yaşını 13 ile 100 arasında yaz.')]
             : !(kg >= 30 && kg <= 300)
-              ? ['#hf-kilo', t('Kilonu 30 ile 300 kg arasında yaz.')]
+              ? ['#hf-kilo', t('Kilonu {a} ile {b} arasında yaz.', { a: agYaz(30, { maximumFractionDigits: 0 }), b: agYaz(300, { maximumFractionDigits: 0 }) })]
               : !v.cins
                 ? ['[data-cins]', t('Cinsiyetini seç.')]
                 : !v.aktivite
@@ -872,7 +899,7 @@ export function hedefAc(sonra) {
         }
         D.beden = { boy: Math.round(v.boy), yas: Math.round(v.yas), cins: v.cins, aktivite: v.aktivite, hedef: v.hedef, ...(v.olcum ? { olcum: v.olcum } : {}), t: Date.now() };
         /* the weight goes to the body weight log (Gelişim > Vücut), today's replaced */
-        if (kg !== kg0) {
+        if (kgdan(kg) !== kgdan(kg0)) {
           const bg = new Date().setHours(0, 0, 0, 0);
           D.kilo = (D.kilo || []).filter((x) => new Date(x.t).setHours(0, 0, 0, 0) !== bg).concat({ t: bg, kg: Math.round(kg * 10) / 10 });
         }

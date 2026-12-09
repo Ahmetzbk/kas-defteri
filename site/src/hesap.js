@@ -15,6 +15,7 @@
 import { $, $$, D, ek, kac, sakla, saklaSar, tabaka, bolumHtml, bolumKur, OK } from './ortak.js';
 import { ozelYukle } from './ozel.js';
 import { t, tarih } from './dil.js';
+import { adres } from './sunucu.js';
 import { beslenmeBirlestir } from './yemek.js';
 
 const ANAHTAR = 'kd-hesap';
@@ -137,7 +138,7 @@ async function istek(yol, yontem = 'GET', govde, token = M.token) {
   const h = {};
   if (token) h.authorization = 'Bearer ' + token;
   if (govde !== undefined) h['content-type'] = 'application/json';
-  const r = await fetch('/api/' + yol, { method: yontem, headers: h, body: govde === undefined ? undefined : JSON.stringify(govde), cache: 'no-store' });
+  const r = await fetch(adres('/api/' + yol), { method: yontem, headers: h, body: govde === undefined ? undefined : JSON.stringify(govde), cache: 'no-store' });
   let j = null;
   try {
     j = await r.json();
@@ -192,7 +193,7 @@ function cikarken() {
   const govde = JSON.stringify({ veri: ortakKisim(D), surum: M.surum || 0 });
   if (govde.length > 60000) return void it(); // keepalive carries at most 64 KB
   gidiyor = true;
-  fetch('/api/veri', { method: 'PUT', keepalive: true, headers: { authorization: 'Bearer ' + M.token, 'content-type': 'application/json' }, body: govde })
+  fetch(adres('/api/veri'), { method: 'PUT', keepalive: true, headers: { authorization: 'Bearer ' + M.token, 'content-type': 'application/json' }, body: govde })
     .then((r) => (r.ok ? r.json() : null))
     .then((j) => {
       if (!j) return;

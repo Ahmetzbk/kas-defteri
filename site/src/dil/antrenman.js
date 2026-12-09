@@ -1,6 +1,8 @@
 /* Skipping a move, a move for today, the weight rules and the analysis after a workout (src/atla.js, src/oturum.js, src/gelisim.js, src/analiz.js, src/bugun.js). */
 export default {
   en: {
+    'Dinlenme bitti': "Rest's over",
+    'Sıradaki set: {ad}': "Next set: {ad}",
     'Büyüt': 'Enlarge',
     'Çevirmek için parmağınla kaydır': 'Drag with your finger to turn',
     'Küçült': 'Shrink',
@@ -73,6 +75,8 @@ export default {
     'Başka bir yer': 'Somewhere else',
   },
   es: {
+    'Dinlenme bitti': 'Descanso terminado',
+    'Sıradaki set: {ad}': 'Siguiente serie: {ad}',
     'Büyüt': 'Ampliar',
     'Çevirmek için parmağınla kaydır': 'Desliza el dedo para girar',
     'Küçült': 'Reducir',
@@ -145,6 +149,8 @@ export default {
     'Başka bir yer': 'Otro sitio',
   },
   de: {
+    'Dinlenme bitti': 'Pause vorbei',
+    'Sıradaki set: {ad}': 'Nächster Satz: {ad}',
     'Büyüt': 'Vergrößern',
     'Çevirmek için parmağınla kaydır': 'Zum Drehen mit dem Finger ziehen',
     'Küçült': 'Verkleinern',
@@ -217,6 +223,8 @@ export default {
     'Başka bir yer': 'Eine andere Stelle',
   },
   pt: {
+    'Dinlenme bitti': 'Descanso acabou',
+    'Sıradaki set: {ad}': 'Próxima série: {ad}',
     'Büyüt': 'Ampliar',
     'Çevirmek için parmağınla kaydır': 'Arraste o dedo para girar',
     'Küçült': 'Reduzir',
@@ -289,6 +297,8 @@ export default {
     'Başka bir yer': 'Outro lugar',
   },
   fr: {
+    'Dinlenme bitti': 'Repos terminé',
+    'Sıradaki set: {ad}': 'Série suivante : {ad}',
     'Büyüt': 'Agrandir',
     'Çevirmek için parmağınla kaydır': 'Glisse le doigt pour tourner',
     'Küçült': 'Réduire',

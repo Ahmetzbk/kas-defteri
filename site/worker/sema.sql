@@ -14,6 +14,17 @@ CREATE TABLE IF NOT EXISTS gorus (
   en INTEGER NOT NULL     -- the window's width in pixels
 );
 CREATE INDEX IF NOT EXISTS gorus_gun ON gorus (gun);
+-- Errors the page hit (POST /hata): the same error on a day is one row with a count. Nothing personal is kept.
+CREATE TABLE IF NOT EXISTS hata (
+  gun TEXT NOT NULL,      -- the day only
+  mesaj TEXT NOT NULL,    -- the message, at most 300 characters
+  yer TEXT NOT NULL,      -- file:line:column, without the address
+  yigin TEXT NOT NULL,    -- a short stack
+  ekran TEXT NOT NULL,    -- which screen
+  ortam TEXT NOT NULL,    -- 'web' or 'app'
+  n INTEGER NOT NULL,
+  PRIMARY KEY (gun, mesaj, yer)
+);
 
 -- Accounts (worker/hesap.js). The password is kept only as a PBKDF2 hash, a session only as the SHA-256 of its token.
 CREATE TABLE IF NOT EXISTS kullanici (

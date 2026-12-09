@@ -9,7 +9,7 @@
    Auth: "Authorization: Bearer <token>". Passwords: PBKDF2-SHA-256, 100000 iterations (the Workers cap), 16-byte salt.
    Tokens: 32 random bytes, base64url; only their SHA-256 is stored; 90 days, pushed ahead as they are used.
    Failed logins are counted per email and per IP (both only as hashes) and stopped at 8 in 15 minutes. */
-import { esit, govde } from './kas.js';
+import { esit, govde, ayniKaynak } from './kas.js';
 
 const DK = 60000;
 const GUN = 86400000;
@@ -217,7 +217,7 @@ export async function hesap(q, env) {
   if (!f) return bos(405);
   if (!env.DB) return hata(503, 'kapali');
   /* writes come from our own page only; a GET carries no Origin from the same page, and needs the token anyway */
-  if (q.method !== 'GET' && q.headers.get('origin') !== new URL(q.url).origin) return bos(403);
+  if (q.method !== 'GET' && !ayniKaynak(q)) return bos(403);
   if (ACIK.includes(f)) return f(q, env);
   const u = await kim(q, env);
   if (f === 'u') {

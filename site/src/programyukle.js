@@ -3,6 +3,7 @@
 import { HAREKETLER as H, GRUP } from "./veri.js";
 import { hacim, doz, yeterli, dakika, SURELER, gunAd } from "./program.js";
 import { t as T } from "./dil.js";
+import { kgGir, kgya, agB } from "./birim.js";
 import {
   $,
   $$,
@@ -379,7 +380,7 @@ function harHtml(h, j) {
     <div class="ty-ayar">
       <div class="ty-sset" role="group" aria-label="${T("Set sayısı")}"><button class="yuv" data-set="-1" aria-label="${T("Set azalt")}">−</button><output class="say ty-sayi">${T("{n} set", { n: h.set })}</output><button class="yuv" data-set="1" aria-label="${T("Set artır")}">+</button></div>
       <div class="ty-tek"><input class="ty-sy say" inputmode="numeric" data-t="0" value="${h.t[0]}" aria-label="${sure ? T("En az saniye") : T("En az tekrar")}"><span aria-hidden="true">–</span><input class="ty-sy say" inputmode="numeric" data-t="1" value="${h.t[1]}" aria-label="${sure ? T("En çok saniye") : T("En çok tekrar")}"><span class="ty-etk">${sure ? T("sn") : T("tekrar")}</span></div>
-      ${kgOk ? `<label class="ty-kgk"><input class="ty-sy ty-kg say" inputmode="decimal" data-kg value="${h.kg ? String(h.kg).replace(".", ",") : ""}" placeholder="kg" aria-label="${T("Başlangıç kilosu, isteğe bağlı")}"><span class="ty-etk">kg</span></label>` : ""}
+      ${kgOk ? `<label class="ty-kgk"><input class="ty-sy ty-kg say" inputmode="decimal" data-kg value="${h.kg ? kgGir(h.kg) : ""}" placeholder="${agB()}" aria-label="${T("Başlangıç kilosu, isteğe bağlı")}"><span class="ty-etk">${agB()}</span></label>` : ""}
     </div></div>`;
 }
 const varsayilanHar = (id, gun) => {
@@ -553,9 +554,9 @@ function harBagla(r, g, h) {
   const kg = $("[data-kg]", r);
   if (kg)
     kg.onchange = () => {
-      const n = parseFloat(String(kg.value).replace(",", "."));
+      const n = kgya(kg.value); // typed in the person's unit, kept in kg
       h.kg = Number.isFinite(n) && n > 0 ? Math.min(600, n) : null;
-      kg.value = h.kg ? String(h.kg).replace(".", ",") : "";
+      kg.value = h.kg ? kgGir(h.kg) : "";
       sakla();
     };
   $("[data-menu]", r).onclick = () =>

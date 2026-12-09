@@ -7,6 +7,7 @@ import { HAREKETLER as H, GRUP, KAS } from './veri.js';
 import { sayi } from './gelisim.js';
 import { gunAd } from './program.js';
 import { t, tarih, sayi as sayiYaz } from './dil.js';
+import { agYaz, kgdan, kgMetin } from './birim.js';
 
 const G = 1080;
 const Y = 1920;
@@ -77,7 +78,7 @@ export function kartVeri(o, k) {
   const sayilar = [
     [String(dk), t('dakika')],
     [String(sets), t('set')],
-    ton ? [sayiYaz(Math.round(ton)), t('kg yük')] : [String(o.har.length), t('hareket')],
+    ton ? [sayiYaz(Math.round(kgdan(ton))), kgMetin(t('kg yük'))] : [String(o.har.length), t('hareket')],
   ];
   return { sayilar, gruplar, kaslar, rekor: (o.rekor || []).slice(0, 3) };
 }
@@ -152,7 +153,7 @@ function rekorlar(c, rekor, y, vurgu, renk) {
     font(c, 600, 38);
     c.fillText(t(H[r.h].ad), 72, y);
     c.textAlign = 'right';
-    c.fillText(`${r.kg ? sayiYaz(r.kg) + ' kg × ' : ''}${r.t}`, G - 72, y);
+    c.fillText(`${r.kg ? agYaz(r.kg) + ' × ' : ''}${r.t}`, G - 72, y);
     c.textAlign = 'left';
   }
   return y;

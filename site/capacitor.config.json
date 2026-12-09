@@ -1,0 +1,21 @@
+{
+  "appId": "dev.odgames.boga",
+  "appName": "Boga",
+  "webDir": "dist",
+  "server": {
+    "androidScheme": "https"
+  },
+  "backgroundColor": "#000000",
+  "plugins": {
+    "SplashScreen": {
+      "launchShowDuration": 1500,
+      "launchAutoHide": true,
+      "backgroundColor": "#000000",
+      "showSpinner": false
+    },
+    "LocalNotifications": {
+      "smallIcon": "ic_stat_boga",
+      "iconColor": "#FF6B4A"
+    }
+  }
+}

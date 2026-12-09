@@ -1,6 +1,7 @@
 /* The backup: the whole log as one file, saved where the person likes (on a phone: the share sheet, so Drive or a chat),
    and read back on a new phone or a cleared browser. There is no account, so this is how the log moves. */
 import { $, D, kac, sakla, tabaka } from './ortak.js';
+import { yerli } from './yerli.js';
 import { t, sayi, tarih } from './dil.js';
 
 const SAKLA = 'kd-site';
@@ -98,7 +99,7 @@ export function yedekSec() {
 
 /* the backup's buttons, for the profile and the privacy page */
 export const yedekHtml = () => `<div class="kumanda yedek"><button class="dug ikn" data-yedek-al>${t('Yedeğini indir')}</button><button class="dug ikn" data-yedek-yukle>${t('Yedekten geri yükle')}</button></div>
-  <p class="kck sol" data-yedek-not>${D.yedekT ? t('Son yedek: {gun}.', { gun: tarih(new Date(D.yedekT)) }) : t('Henüz yedek almadın.')} ${t('Telefon değiştirince ya da tarayıcı verisi silinince kayıtların bu dosyayla geri gelir.')}</p>`;
+  <p class="kck sol" data-yedek-not>${D.yedekT ? t('Son yedek: {gun}.', { gun: tarih(new Date(D.yedekT)) }) : t('Henüz yedek almadın.')} ${t(yerli() ? 'Telefon değiştirince ya da uygulamayı silince kayıtların bu dosyayla geri gelir.' : 'Telefon değiştirince ya da tarayıcı verisi silinince kayıtların bu dosyayla geri gelir.')}</p>`;
 export function yedekKur(k) {
   const al = $('[data-yedek-al]', k);
   if (al)

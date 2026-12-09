@@ -38,6 +38,7 @@ const SATIR = [
   ['Vücut', 'Body', 'Cuerpo', 'Körper', 'Corpo', 'Corps'],
   ['Öneriler kurallarla çıkar, yapay zeka kullanılmaz. Antrenör denetimi bekliyor.', 'Tips come from fixed rules, no AI is used. A coach’s review is still pending.', 'Los consejos salen de reglas fijas, no se usa IA. Falta la revisión de un entrenador.', 'Die Tipps entstehen aus festen Regeln, es wird keine KI genutzt. Die Prüfung durch einen Trainer steht noch aus.', 'As dicas vêm de regras fixas, sem IA. A revisão de um treinador ainda está pendente.', 'Les conseils viennent de règles fixes, sans IA. La relecture d’un coach est encore en attente.'],
   ['Kayıtların yalnız bu tarayıcıda durur.', 'Your logs stay only in this browser.', 'Tus registros se quedan solo en este navegador.', 'Deine Einträge bleiben nur in diesem Browser.', 'Seus registros ficam só neste navegador.', 'Tes données restent uniquement dans ce navigateur.'],
+  ['Kayıtların yalnız bu telefonda durur.', 'Your logs stay only on this phone.', 'Tus registros se quedan solo en este teléfono.', 'Deine Einträge bleiben nur auf diesem Handy.', 'Seus registros ficam só neste celular.', 'Tes données restent uniquement sur ce téléphone.'],
 
   /* ---- Progress: summary */
   ['geçen hafta bu zamana kadar {n}', 'last week by this time: {n}', 'la semana pasada a esta hora: {n}', 'letzte Woche bis jetzt: {n}', 'semana passada até agora: {n}', 'la semaine dernière à ce moment : {n}'],

@@ -1,12 +1,14 @@
 /* Gelişim: muscles against their line, strength over time, advice, the calendar, the log with its notes, and the body
    (Vücut: body weight, measures, the last four weeks of eating against the target). */
 import { HAREKETLER as H, KAS, GRUP } from './veri.js';
+import { yerli } from './yerli.js';
 import { ALT, hedefSet, programKur } from './program.js';
 import { yapilan, cizgi, seri, oneriler, ornek, pzt, bas, GUN, sayi, plato, haftaKova, hareketliOrt, egim, rekorNoktalari, degisim, rekorListesi } from './gelisim.js';
 import { cizgiGrafik, cubukGrafik, kucukCizgiler, mikro } from './grafik.js';
 import { $, $$, ek, kac, D, G, S, sakla, sv, gecmis, sahneKur, sahneHtml, aciHtml, aciKur, hacimHtml, isik, tabaka, bolumHtml, bolumKur } from './ortak.js';
 import { t, DIL, sayi as sy, tarih as td } from './dil.js';
 import { nokta } from './ogren.js';
+import { agYaz, agSayi, agB, kgdan, kgya, kgMetin, yukYaz, lbMi, cmden, cmye, uzB } from './birim.js';
 import { onrHtml, afis } from './bugun.js';
 import { haftalik } from './takvim.js';
 import { haftaOrt, hedefHesap } from './yemek.js';
@@ -30,23 +32,23 @@ function olcuHtml() {
   const ozet = OLCU.filter(([k]) => o[k]?.length === 1).map(([k, ad]) => {
     const x = o[k];
     const f = x[x.length - 1].v - x[0].v;
-    return `<li><b>${olcuAd(ad)}</b><span class="say">${yaz1(x[x.length - 1].v)} cm</span><small class="say ${f < 0 ? 'eksi' : f > 0 ? 'arti' : ''}">${x.length > 1 ? (f > 0 ? '+' : f < 0 ? '−' : '') + yaz1(Math.abs(f)) : t('ilk ölçüm')}</small></li>`;
+    return `<li><b>${olcuAd(ad)}</b><span class="say">${yaz1(cmden(x[x.length - 1].v))} ${uzB()}</span><small class="say ${f < 0 ? 'eksi' : f > 0 ? 'arti' : ''}">${x.length > 1 ? (f > 0 ? '+' : f < 0 ? '−' : '') + yaz1(cmden(Math.abs(f))) : t('ilk ölçüm')}</small></li>`;
   });
   return `<div class="kutu"><h2>${t('Vücut ölçüleri')}</h2>
     <div class="ikili olcu-sec" role="group" aria-label="${t('Ölçü')}">${OLCU.map(([k, ad]) => `<button data-olcu="${k}" aria-pressed="${k === olcuSec}">${olcuAd(ad)}</button>`).join('')}</div>
-    <form class="kiloyaz" id="olcu"><label><span class="gizli">${olcuAd(OLCU.find(([k]) => k === olcuSec)[1])}, cm</span><input inputmode="decimal" placeholder="${{ bel: '82', gogus: '100', kol: '35', kalca: '98', bacak: '58' }[olcuSec]}" maxlength="5" autocomplete="off"><i>cm</i></label><button class="dug">${t('Kaydet')}</button></form>
+    <form class="kiloyaz" id="olcu"><label><span class="gizli">${olcuAd(OLCU.find(([k]) => k === olcuSec)[1])}, ${uzB()}</span><input inputmode="decimal" placeholder="${yaz1(cmden({ bel: 82, gogus: 100, kol: 35, kalca: 98, bacak: 58 }[olcuSec]))}" maxlength="5" autocomplete="off"><i>${uzB()}</i></label><button class="dug">${t('Kaydet')}</button></form>
     ${OLCU.some(([k]) => o[k]?.length > 1) ? '<div id="olcugr"></div>' : `<p class="kck sol">${t('Mezurayla, sabah, aynı yerden ölç.')} ${l.length ? t('İkinci ölçümden sonra küçük grafik görünür.') : t('Ayda bir yeter.')}</p>`}
     ${ozet.length ? `<ul class="olcu-l">${ozet.join('')}</ul>` : ''}</div>`;
 }
 function olcuKur(yenile) {
   $$('[data-olcu]').forEach((b) => (b.onclick = () => ((olcuSec = b.dataset.olcu), yenile())));
   const og = $('#olcugr');
-  if (og) kucukCizgiler(og, OLCU.filter(([k]) => D.olcu?.[k]?.length > 1).map(([k, ad]) => ({ ad: olcuAd(ad), birim: 'cm', ondalik: 1, pts: [...D.olcu[k]].sort((a, b) => a.t - b.t).map((x) => ({ t: x.t, v: x.v })) })));
+  if (og) kucukCizgiler(og, OLCU.filter(([k]) => D.olcu?.[k]?.length > 1).map(([k, ad]) => ({ ad: olcuAd(ad), birim: uzB(), ondalik: 1, pts: [...D.olcu[k]].sort((a, b) => a.t - b.t).map((x) => ({ t: x.t, v: cmden(x.v) })) })));
   const f = $('#olcu');
   if (f)
     f.onsubmit = (e) => {
       e.preventDefault();
-      const n = sayi($('input', f).value);
+      const n = cmye($('input', f).value);
       if (n < 10 || n > 250) return $('input', f).focus();
       D.olcu ||= {};
       D.olcu[olcuSec] = (D.olcu[olcuSec] || []).filter((x) => bas(x.t) !== bas(Date.now())).concat({ t: bas(Date.now()), v: n });
@@ -107,7 +109,7 @@ export function ilerleme() {
     G.ornek = null;
     ilerleme();
   };
-  const KAYNAK = `<p class="kaynak">${t('Öneriler kurallarla çıkar, yapay zeka kullanılmaz. Antrenör denetimi bekliyor.')} ${G.ornek ? '' : t('Kayıtların yalnız bu tarayıcıda durur.')}</p>`;
+  const KAYNAK = `<p class="kaynak">${t('Öneriler kurallarla çıkar, yapay zeka kullanılmaz. Antrenör denetimi bekliyor.')} ${G.ornek ? '' : t(yerli() ? 'Kayıtların yalnız bu telefonda durur.' : 'Kayıtların yalnız bu tarayıcıda durur.')}</p>`;
   const BOLUM = {
     ozet() {
       const hf = haftaKova(l, 12, simdi);
@@ -119,7 +121,7 @@ export function ilerleme() {
         const ok = b > g ? '▲' : b < g ? '▼' : '=';
         return `<div class="hf-sat"><span>${ad}</span><b class="say">${f(b)}</b><small class="say">${t('geçen hafta bu zamana kadar {n}', { n: f(g) })}${g && b !== g ? ` · ${ok} ${d > 0 ? '+' : '−'}${t('%{n}', { n: Math.round(Math.abs(d)) })}` : b === g ? ' · ' + t('aynı') : g ? '' : ' · ' + t('yeni')}</small></div>`;
       };
-      const ton = (x) => (x >= 1000 ? t('{n} ton', { n: yaz1(x / 1000) }) : `${Math.round(x)} kg`);
+      const ton = (x) => yukYaz(x, (n) => t('{n} ton', { n: yaz1(n) })); 
       const hdfSet = planSet();
       const hbar = (f) => hf.map((x) => ({ etiket: tarih(x.t, { day: 'numeric', month: 'short' }), uzun: t('{d} haftası', { d: tarih(x.t, { day: 'numeric', month: 'long' }) }), seri: [f(x)] }));
       const sonKg = [...kilo].sort((a, b) => a.t - b.t).pop();
@@ -128,7 +130,7 @@ export function ilerleme() {
         <div class="kutu"><h2>${t('Haftalık set, son 12 hafta')}</h2><div id="hset"></div></div>
         <div class="kutu"><h2>${t('Haftalık antrenman, son 12 hafta')}</h2><div id="hantr"></div></div>
         <div class="iki2"><div class="kutu"><h2>${t('Son 12 hafta')}</h2><div class="takvim" id="takvim"></div></div>
-        ${G.ornek ? '' : `<div class="kutu vucut-bag"><h2>${t('Vücut')}</h2><p class="sol">${sonKg ? t('Son kilon {k}.', { k: `<b class="say">${yaz1(sonKg.kg)} kg</b>` }) + ' ' : ''}${t('Kilo, ölçüler ve beslenme Vücut bölümünde.')}</p><button class="dug ikn" id="vucut-git">${t("Vücut'a git")}</button></div>`}</div>${KAYNAK}`;
+        ${G.ornek ? '' : `<div class="kutu vucut-bag"><h2>${t('Vücut')}</h2><p class="sol">${sonKg ? t('Son kilon {k}.', { k: `<b class="say">${agYaz(sonKg.kg)}</b>` }) + ' ' : ''}${t('Kilo, ölçüler ve beslenme Vücut bölümünde.')}</p><button class="dug ikn" id="vucut-git">${t("Vücut'a git")}</button></div>`}</div>${KAYNAK}`;
       cubukGrafik($('#hset'), { bars: hbar((x) => x.set), seriler: [{ ad: t('Set') }], birim: t('set'), ad: t('Haftalık set'), hedef: hdfSet ? { v: hdfSet, ad: t('Hedef') } : null, sonKismi: true, bos: t('İlk antrenmandan sonra haftalık set çubukları burada görünür.') });
       cubukGrafik($('#hantr'), { bars: hbar((x) => x.antr), seriler: [{ ad: t('Antrenman') }], birim: t('antrenman'), ad: t('Haftalık antrenman'), hedef: { v: hedefGun, ad: t('Hedef') }, sonKismi: true });
       takvim(l, h0, simdi);
@@ -159,10 +161,10 @@ export function ilerleme() {
       }).join('');
       const rek = rekorListesi(l).filter((x) => H[x.id]);
       const tg = (t) => tarih(t, { day: 'numeric', month: 'short' });
-      const rsat = (x) => `<li><b>${t(H[x.id].ad)}</b>${x.kgli ? `<span class="say">${s === 1 ? t('En iyi set') : t('En iyi tahmin')} <b>${yaz1(x.v)} kg</b> · ${tg(x.gun)}</span>${x.agir ? `<span class="say">${t('En ağır set')} ${yaz1(x.agir.kg)} × ${x.agir.t} · ${tg(x.agir.gun)}</span>` : ''}` : `<span class="say">${t('En çok {n}', { n: `<b>${t('{n} tekrar', { n: yaz1(x.v) })}</b>` })} · ${tg(x.gun)}</span>`}</li>`;
+      const rsat = (x) => `<li><b>${t(H[x.id].ad)}</b>${x.kgli ? `<span class="say">${s === 1 ? t('En iyi set') : t('En iyi tahmin')} <b>${agYaz(x.v)}</b> · ${tg(x.gun)}</span>${x.agir ? `<span class="say">${t('En ağır set')} ${agYaz(x.agir.kg)} × ${x.agir.t} · ${tg(x.agir.gun)}</span>` : ''}` : `<span class="say">${t('En çok {n}', { n: `<b>${t('{n} tekrar', { n: yaz1(x.v) })}</b>` })} · ${tg(x.gun)}</span>`}</li>`;
       $('#bolum').innerHTML = `<div class="blok"><label class="sec-kutu"><span class="gizli">${t('Hareket')}</span><select id="har">${hep.map((x) => `<option value="${x.id}"${x.id === secili ? ' selected' : ''}>${t(H[x.id].ad)}</option>`).join('')}</select></label><div id="guc" class="blok"></div></div>
         ${rek.length ? `<div class="kutu"><h2>${t('Rekorlar')}</h2><ul class="gc-rek">${rek.slice(0, 8).map(rsat).join('')}</ul>${rek.length > 8 ? `<details class="aciklir"><summary>${t('Diğer {n} hareket', { n: rek.length - 8 })}</summary><ul class="gc-rek">${rek.slice(8).map(rsat).join('')}</ul></details>` : ''}<p class="kck sol">${t('En yeni rekor en üstte.')}</p></div>` : ''}
-        ${s > 1 ? `<div class="kutu"><h2>${t('Bütün hareketler')}</h2><div class="tablo-k"><table class="hep-t"><thead><tr><th>${t('Hareket')}</th><th>${t('İlk')}</th><th>${t('Son')}</th><th>${t('En iyi')}</th><th>${t('Değişim')}</th><th>${t('Gidişat')}</th></tr></thead><tbody>${satir}</tbody></table></div><p class="kck sol">${t('Ağırlıklı hareketlerde tahmini 1 tekrar maksimum (kg, Epley), kilosuzlarda tekrar.')}</p></div>` : ''}`;
+        ${s > 1 ? `<div class="kutu"><h2>${t('Bütün hareketler')}</h2><div class="tablo-k"><table class="hep-t"><thead><tr><th>${t('Hareket')}</th><th>${t('İlk')}</th><th>${t('Son')}</th><th>${t('En iyi')}</th><th>${t('Değişim')}</th><th>${t('Gidişat')}</th></tr></thead><tbody>${satir}</tbody></table></div><p class="kck sol">${kgMetin(t('Ağırlıklı hareketlerde tahmini 1 tekrar maksimum (kg, Epley), kilosuzlarda tekrar.'))}</p></div>` : ''}`;
       $('#har').onchange = (e) => {
         secili = e.target.value;
         guc(l);
@@ -170,7 +172,7 @@ export function ilerleme() {
       guc(l);
     },
     kayit() {
-      $('#bolum').innerHTML = `<div class="kayitlar">${[...l].sort((a, b) => b.t - a.t).slice(0, 60).map((o, i) => `<details${i > 9 ? ' hidden' : ''}><summary><span><b>${kac(t(o.ad))}</b><small>${tarih(o.t, { weekday: 'long', day: 'numeric', month: 'long' })}${o.sn ? ` · ${t('{n} dk', { n: Math.max(1, Math.round(o.sn / 60)) })}` : ''}</small></span><span class="sol say">${t('{n} set', { n: o.har.reduce((a, x) => a + x.set.length, 0) })}</span></summary>${o.har.map((x) => `<p class="kck"><b>${H[x.h] ? t(H[x.h].ad) : x.h}</b> <span class="say">${x.set.map((y) => (y.kg ? sy(sayi(y.kg)) + '×' : '') + y.t + (s === 3 && y.kal != null ? ` (${y.kal})` : '')).join(', ')}</span></p>`).join('')}${o.not ? `<p class="onr"><b>${t('Not')}</b>${kac(o.not)}</p>` : ''}${G.ornek ? '' : `<button class="cip" data-sil="${o.t}">${t('Kaydı sil')}</button>`}</details>`).join('')}</div>${l.length > 10 ? `<button class="dug ikn" id="hepsi">${t('Hepsini göster ({n})', { n: l.length })}</button>` : ''}`;
+      $('#bolum').innerHTML = `<div class="kayitlar">${[...l].sort((a, b) => b.t - a.t).slice(0, 60).map((o, i) => `<details${i > 9 ? ' hidden' : ''}><summary><span><b>${kac(t(o.ad))}</b><small>${tarih(o.t, { weekday: 'long', day: 'numeric', month: 'long' })}${o.sn ? ` · ${t('{n} dk', { n: Math.max(1, Math.round(o.sn / 60)) })}` : ''}</small></span><span class="sol say">${t('{n} set', { n: o.har.reduce((a, x) => a + x.set.length, 0) })}</span></summary>${o.har.map((x) => `<p class="kck"><b>${H[x.h] ? t(H[x.h].ad) : x.h}</b> <span class="say">${x.set.map((y) => (sayi(y.kg) ? agSayi(y.kg) + '×' : '') + y.t + (s === 3 && y.kal != null ? ` (${y.kal})` : '')).join(', ')}</span></p>`).join('')}${o.not ? `<p class="onr"><b>${t('Not')}</b>${kac(o.not)}</p>` : ''}${G.ornek ? '' : `<button class="cip" data-sil="${o.t}">${t('Kaydı sil')}</button>`}</details>`).join('')}</div>${l.length > 10 ? `<button class="dug ikn" id="hepsi">${t('Hepsini göster ({n})', { n: l.length })}</button>` : ''}`;
       const hp = $('#hepsi');
       if (hp) hp.onclick = () => {
         $$('.kayitlar details').forEach((d) => (d.hidden = false));
@@ -208,16 +210,17 @@ function vucut() {
     scrollTo(0, y);
   };
   const kg = [...(D.kilo || [])].sort((a, b) => a.t - b.t).map((x) => ({ t: x.t, v: x.kg }));
-  const eg = egim(kg, 28, simdi);
+  const kgU = kg.map((x) => ({ t: x.t, v: kgdan(x.v) })); // the chart and the slope in the person's unit
+  const eg = egim(kgU, 28, simdi);
   const hdf = hedefHesap(D.beden, kg.length ? kg[kg.length - 1].v : null);
   const hf = haftaOrt(D.yemek, simdi, 4);
   const olc = harcamaTahmin(D.yemek, D.kilo, simdi);
   const yazilan = hf.some((x) => x.gun);
-  yer.innerHTML = `<div class="iki2"><div class="kutu"><h2>${t('Vücut ağırlığı')}</h2><form class="kiloyaz" id="kilo"><label><span class="gizli">${t('Vücut ağırlığı, kg')}</span><input inputmode="decimal" placeholder="${sy(72.5)}" maxlength="5" autocomplete="off"><i>kg</i></label><button class="dug">${t('Kaydet')}</button></form><div id="kgr"></div>${eg != null ? `<p class="sol say gc-trend">${Math.abs(eg) < 0.05 ? t('Son 4 haftada ağırlığın değişmedi.') : t('Son 4 haftada haftada {n} kg', { n: (eg < 0 ? '−' : '+') + yaz1(Math.abs(eg)) })}</p>` : ''}</div>
+  yer.innerHTML = `<div class="iki2"><div class="kutu"><h2>${t('Vücut ağırlığı')}</h2><form class="kiloyaz" id="kilo"><label><span class="gizli">${kgMetin(t('Vücut ağırlığı, kg'))}</span><input inputmode="decimal" placeholder="${lbMi() ? '160' : sy(72.5)}" maxlength="5" autocomplete="off"><i>${agB()}</i></label><button class="dug">${t('Kaydet')}</button></form><div id="kgr"></div>${eg != null ? `<p class="sol say gc-trend">${Math.abs(eg) < 0.05 ? t('Son 4 haftada ağırlığın değişmedi.') : kgMetin(t('Son 4 haftada haftada {n} kg', { n: (eg < 0 ? '−' : '+') + yaz1(Math.abs(eg)) }))}</p>` : ''}</div>
     ${olcuHtml()}</div>
     <div class="kutu vucut-bsl"><div class="satir"><h2>${t('Beslenme')}</h2><a href="#beslenme">${t('Yediklerin')}</a></div>
       ${yazilan ? `<div class="vucut-bsl-iki"><div class="blok"><h3>${t('Son 4 hafta, günlük ortalama kalori')}</h3><div id="bsl-kgr"></div></div><div class="blok"><h3>${t('Son 4 hafta, günlük ortalama protein')}</h3><div id="bsl-pgr"></div></div></div><p class="kck sol">${t('Yalnız yemek yazdığın günler ortalamaya girer.')} ${hdf ? t('Kesik çizgi tahmini hedefin.') : t('Hedefini Beslenme ekranında hesaplayınca çizgisi de görünür.')}</p>${olc.kcal ? `<p class="sol say">${hdf && !hdf.olcum ? t('Kayıtlarına göre gerçek harcaman yaklaşık {k} kcal; formül {f} diyor. Hedefim\'den hedefini buna göre kurabilirsin.', { k: `<b>${sy(olc.kcal)} kcal</b>`, f: sy(hdf.formul) }) : t('Kayıtlarına göre gerçek harcaman yaklaşık {k} kcal.', { k: `<b>${sy(olc.kcal)} kcal</b>` })}</p>` : ''}` : `<p class="sol">${t('Yediklerini Beslenme ekranında yazınca haftalık ortalaman burada görünür.')}</p>`}</div>`;
-  cizgiGrafik($('#kgr'), { pts: kg, ma: hareketliOrt(kg, 7), maAd: t('7 günlük ortalama'), birim: 'kg', ad: t('Vücut ağırlığı'), ondalik: 1, bos: kg.length ? t('{d}: {n} kg. İkinci ölçümden sonra çizgi görünür.', { d: tarih(kg[0].t), n: yaz1(kg[0].v) }) : t('Kilonu yazınca çizgi ve 7 günlük ortalama burada görünür.') });
+  cizgiGrafik($('#kgr'), { pts: kgU, ma: hareketliOrt(kgU, 7), maAd: t('7 günlük ortalama'), birim: agB(), ad: t('Vücut ağırlığı'), ondalik: 1, bos: kg.length ? kgMetin(t('{d}: {n} kg. İkinci ölçümden sonra çizgi görünür.', { d: tarih(kg[0].t), n: yaz1(kgU[0].v) })) : t('Kilonu yazınca çizgi ve 7 günlük ortalama burada görünür.') });
   if (yazilan) {
     const bar = (f) => hf.map((x) => ({ etiket: tarih(x.t, { day: 'numeric', month: 'short' }), uzun: t('{d} haftası · {n} gün yazıldı', { d: tarih(x.t, { day: 'numeric', month: 'long' }), n: x.gun }), seri: [f(x)] }));
     cubukGrafik($('#bsl-kgr'), { bars: bar((x) => x.k), seriler: [{ ad: t('Kalori') }], birim: 'kcal', ad: t('Günlük ortalama kalori'), ondalik: 0, renk: 'var(--iyi)', hedef: hdf ? { v: hdf.kcal, ad: t('Hedef') } : null, sonKismi: true });
@@ -227,7 +230,7 @@ function vucut() {
   const f = $('#kilo');
   f.onsubmit = (e) => {
     e.preventDefault();
-    const n = sayi($('input', f).value);
+    const n = Math.round(kgya($('input', f).value) * 10) / 10;
     if (n < 25 || n > 300) return $('input', f).focus();
     D.kilo = (D.kilo || []).filter((x) => bas(x.t) !== bas(Date.now())).concat({ t: bas(Date.now()), kg: n });
     sakla();
@@ -271,7 +274,7 @@ function guc(l) {
     <div class="gc-ist"><div><span>${t('En iyi set')}</span><b class="say">${yaz1(eni.v)} ${bir}</b><small>${eni.ek ? `${kac(eni.ek)} · ` : ''}${tarih(eni.t, { day: 'numeric', month: 'short' })}</small></div><div><span>${t('Son 4 hafta değişim')}</span><b class="say">${dg ? `${dg.fark > 0 ? '+' : dg.fark < 0 ? '−' : ''}${yaz1(Math.abs(dg.fark))} ${bir}` : '-'}</b><small class="say">${dg ? `${dg.yuzde > 0 ? '+' : dg.yuzde < 0 ? '−' : ''}${t('%{n}', { n: yaz1(Math.abs(dg.yuzde)) })}` : t('Yeterli kayıt yok')}</small></div></div>
     <div class="ikili" role="group" aria-label="${t('Aralık')}">${Object.entries(ARALIK).map(([k, [ad]]) => `<button data-aralik="${k}" aria-pressed="${k === aralik}">${t(ad)}</button>`).join('')}</div>
     <div class="kutu gc-kutu"><div id="gr"></div></div>
-    <details class="aciklir"><summary>${t('Tekrar kayıtları')}</summary><div class="tablo-k"><table><thead><tr><th>${t('Gün')}</th><th>${t('Setler')}</th></tr></thead><tbody>${[...c].reverse().map((x) => `<tr><td>${tarih(x.t, { day: 'numeric', month: 'short' })}</td><td class="say">${x.set.map((s) => (s.kg ? sy(sayi(s.kg)) + '×' : '') + s.t).join(', ')}</td></tr>`).join('')}</tbody></table></div></details>`;
+    <details class="aciklir"><summary>${t('Tekrar kayıtları')}</summary><div class="tablo-k"><table><thead><tr><th>${t('Gün')}</th><th>${t('Setler')}</th></tr></thead><tbody>${[...c].reverse().map((x) => `<tr><td>${tarih(x.t, { day: 'numeric', month: 'short' })}</td><td class="say">${x.set.map((s) => (sayi(s.kg) ? agSayi(s.kg) + '×' : '') + s.t).join(', ')}</td></tr>`).join('')}</tbody></table></div></details>`;
   $$('[data-aralik]', y).forEach((b) => (b.onclick = () => ((aralik = b.dataset.aralik), guc(l))));
   cizgiGrafik($('#gr'), { pts, birim: bir, ad: n.ad, rekor: rk, ondalik: 1, bos: t('Bu aralıkta en az iki kayıt olunca çizgi görünür. Daha geniş bir aralık dene.') });
 }

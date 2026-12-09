@@ -7,17 +7,19 @@ import { cizgi, sayi, sonraki, yapilan, GUN } from './gelisim.js';
 import { gunAd } from './program.js';
 import { nedenAd, bolgeAd } from './atla.js';
 import { t, DIL, sayi as sy } from './dil.js';
+import { setYaz, agYaz, kgdan, agB } from './birim.js';
+import { adres } from './sunucu.js';
 const kac = (x) => String(x).replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
 
 let durum = null;
 /* is the server's AI on? asked once a page load; false when offline or off */
 export const yzAcik = () =>
-  (durum ||= fetch('/yz/durum', { cache: 'no-store' })
+  (durum ||= fetch(adres('/yz/durum'), { cache: 'no-store' })
     .then((r) => (r.ok ? r.json() : { acik: false }))
     .then((v) => !!v.acik)
     .catch(() => false));
 
-const kgT = (s) => (sayi(s.kg) ? `${sy(sayi(s.kg))} kg × ${sayi(s.t)}` : `${sayi(s.t)}`);
+const kgT = (s) => setYaz(s); // in the person's unit
 
 /* the facts of one finished workout: o is the log entry, gecmis the whole log (o in it or not) */
 export function bilgi(o, gecmis, prog) {
@@ -38,7 +40,7 @@ export function bilgi(o, gecmis, prog) {
       r.plan = { set: p.set, tekrar: `${p.t[0]}-${p.t[1]}` };
       r.alti = x.set.filter((s) => sayi(s.t) < p.t[0]).length;
       const n = sonraki([...once, o], p);
-      if (n) r.sonraki_oneri = n.kg ? `${n.kg} kg: ${n.neden}` : n.neden;
+      if (n) r.sonraki_oneri = n.kg ? `${agYaz(n.kg)}: ${n.neden}` : n.neden;
     }
     return r;
   });
@@ -64,9 +66,10 @@ export function bilgi(o, gecmis, prog) {
     antrenman: gunAd(o.ad || ''),
     dakika: Math.max(1, Math.round((o.sn || 60) / 60)),
     set: o.har.reduce((a, x) => a + x.set.length, 0),
-    toplam_kg: Math.round(ton),
+    toplam_yuk: Math.round(kgdan(ton)),
+    birim: agB(),
     hareketler,
-    rekorlar: (o.rekor || []).map((r) => `${t(H[r.h]?.ad || r.h)}: ${r.kg ? sy(r.kg) + ' kg × ' : ''}${r.t}`),
+    rekorlar: (o.rekor || []).map((r) => `${t(H[r.h]?.ad || r.h)}: ${r.kg ? agYaz(r.kg) + ' × ' : ''}${r.t}`),
     atlanan_hareketler: atlanan,
     agri_ile_atlanan: agrilar,
     eksik_setler: eksikSet,
@@ -76,33 +79,47 @@ export function bilgi(o, gecmis, prog) {
   };
 }
 
-/* the same debrief without AI, from the facts alone */
+/* a small stable hash of the workout, so the same workout always reads the same */
+const tohum = (b) => [...`${b.set}|${b.dakika}|${b.hareketler[0]?.ad || ''}`].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
+
+/* the same debrief without AI, from the facts alone; each sentence has three wordings, one picked per workout */
 export function kuralOzet(b) {
+  const h = tohum(b);
+  /* v: the wordings of one sentence kind, k tells the kinds apart so they do not all pick the same slot */
+  const v = (k, l, p) => t(l[(h + k * 7) % 3], p);
   const iyi = [];
   const eksik = [];
   const ileri = [];
-  if (b.rekorlar.length) iyi.push(b.rekorlar.length > 1 ? t('{n} yeni rekor: {l}.', { n: b.rekorlar.length, l: b.rekorlar.join(', ') }) : t('Yeni rekor: {l}.', { l: b.rekorlar[0] }));
+  if (b.rekorlar.length) iyi.push(b.rekorlar.length > 1 ? v(0, ['{n} yeni rekor: {l}.', 'Bugün {n} rekor kırdın: {l}.', '{n} rekor birden: {l}.'], { n: b.rekorlar.length, l: b.rekorlar.join(', ') }) : v(1, ['Yeni rekor: {l}.', 'Bugün bir rekor kırdın: {l}.', 'Rekor geldi: {l}.'], { l: b.rekorlar[0] }));
   const art = b.hareketler.filter((h) => h.degisim_yuzde > 0).sort((x, y) => y.degisim_yuzde - x.degisim_yuzde);
-  if (art.length) iyi.push(t('{ad} geçen seferden yüzde {p} iyi.', { ad: art[0].ad, p: sy(art[0].degisim_yuzde) }));
-  if (!b.atlanan_hareketler.length && !b.eksik_setler.length && b.hareketler.some((h) => h.plan)) iyi.push(t('Planın hepsini yaptın: {n} set.', { n: b.set }));
-  if (!iyi.length) iyi.push(b.ilk_antrenman ? t('İlk antrenmanın kayıtlı: {n} set, {d} dakika. Bundan sonrası buna göre ölçülecek.', { n: b.set, d: b.dakika }) : t('{n} set, {d} dakika: bir antrenman daha cebinde.', { n: b.set, d: b.dakika }));
+  if (art.length) iyi.push(v(2, ['{ad} geçen seferden yüzde {p} iyi.', '{ad} geçen seferin yüzde {p} üstünde.', 'Geçen sefere göre {ad} yüzde {p} ilerledi.'], { ad: art[0].ad, p: sy(art[0].degisim_yuzde) }));
+  if (!b.atlanan_hareketler.length && !b.eksik_setler.length && b.hareketler.some((h) => h.plan)) iyi.push(v(3, ['Planın hepsini yaptın: {n} set.', 'Plandaki her şeyi bitirdin: {n} set.', '{n} setin hepsi tamam, plan eksiksiz.'], { n: b.set }));
+  if (!iyi.length) iyi.push(b.ilk_antrenman
+        ? v(4, ['İlk antrenmanın kayıtlı: {n} set, {d} dakika. Bundan sonrası buna göre ölçülecek.', 'İlk antrenmanını kaydettik: {n} set, {d} dakika. Sonrakiler buna bakılarak ölçülecek.', 'Başlangıç çizgin hazır: {n} set, {d} dakika. Bundan sonra kendinle kıyaslayacaksın.'], { n: b.set, d: b.dakika })
+        : v(5, ['{n} set, {d} dakika: bir antrenman daha cebinde.', '{n} set, {d} dakika: bir gün daha tamam.', 'Bugünkü iş bitti: {n} set, {d} dakika.'], { n: b.set, d: b.dakika }));
   const dus = b.hareketler.filter((h) => h.degisim_yuzde < -3);
-  if (dus.length) eksik.push(t('{ad} geçen seferin gerisinde kaldı. Uyku ve yemek yerinde mi?', { ad: dus[0].ad }));
-  for (const a of (b.agri_ile_atlanan || []).slice(0, 2)) eksik.push(t('{ad}: {b} ağrısı yüzünden atlandı. Sürerse bir doktora ya da fizyoterapiste görün.', { ad: a.ad, b: a.bolge }));
-  if (b.atlanan_hareketler.length) eksik.push(t('Atlanan: {l}.', { l: b.atlanan_hareketler.join(', ') }));
-  for (const e of b.eksik_setler.slice(0, 2)) eksik.push(t('{ad}: {a} / {b} set.', { ad: e.ad, a: e.yapilan, b: e.plan }));
+  if (dus.length) eksik.push(v(6, ['{ad} geçen seferin gerisinde kaldı. Uyku ve yemek yerinde mi?', '{ad} bu sefer geçen seferin altında kaldı. Uyku ve yemek nasıldı?', 'Geçen sefere göre {ad} biraz düştü. Dinlenme ve beslenme yerinde miydi?'], { ad: dus[0].ad }));
+  for (const a of (b.agri_ile_atlanan || []).slice(0, 2)) eksik.push(v(7, ['{ad}: {b} ağrısı yüzünden atlandı. Sürerse bir doktora ya da fizyoterapiste görün.', '{ad}: {b} ağrısı yüzünden bu sefer atlandı. Sürerse bir doktora ya da fizyoterapiste görün.', '{ad} için {b} ağrısı çıktı, atlandı. Geçmezse bir doktora ya da fizyoterapiste görün.'], { ad: a.ad, b: a.bolge }));
+  if (b.atlanan_hareketler.length) eksik.push(v(8, ['Atlanan: {l}.', 'Bu sefer atlanan: {l}.', 'Yapılmayanlar: {l}.'], { l: b.atlanan_hareketler.join(', ') }));
+  for (const e of b.eksik_setler.slice(0, 2)) eksik.push(v(9, ['{ad}: {a} / {b} set.', '{ad}: {a} set yapıldı, plan {b} set.', '{ad}: {b} setin {a} tanesi tamam.'], { ad: e.ad, a: e.yapilan, b: e.plan }));
   const alti = b.hareketler.filter((h) => h.alti >= 2);
-  if (alti.length) eksik.push(t('{ad}: iki set tekrar aralığının altında kaldı.', { ad: alti[0].ad }));
+  if (alti.length) eksik.push(v(10, ['{ad}: iki set tekrar aralığının altında kaldı.', '{ad}: iki set hedef tekrarın altında bitti.', '{ad} için iki set tekrar aralığının altında kaldı.'], { ad: alti[0].ad }));
   for (const h of b.hareketler.filter((h) => h.sonraki_oneri).slice(0, 3)) ileri.push(`${h.ad}: ${h.sonraki_oneri}`);
-  if (!ileri.length) ileri.push(t('Aynı kilolarla başla, her sete bir tekrar eklemeyi dene.'));
-  const baslik = b.rekorlar.length ? t('Rekorlu bir gün') : art.length ? t('İlerliyorsun') : eksik.length ? t('Tamamlandı, birkaç eksikle') : t('Antrenman tamam');
+  if (!ileri.length) ileri.push(v(11, ['Aynı kilolarla başla, her sete bir tekrar eklemeyi dene.', 'Aynı kilolarla yeniden başla; her sete bir tekrar eklemeyi dene.', 'Kiloları değiştirme, her sette bir tekrar fazlasını hedefle.']));
+  const baslik = b.rekorlar.length
+    ? v(12, ['Rekorlu bir gün', 'Rekor getiren bir antrenman', 'Bugün rekor kırdın'])
+    : art.length
+      ? v(13, ['İlerliyorsun', 'Adım adım ilerliyorsun', 'Geçen seferden daha iyi'])
+      : eksik.length
+        ? v(14, ['Tamamlandı, birkaç eksikle', 'Bitti, birkaç eksik var', 'Tamam, ufak eksiklerle'])
+        : v(15, ['Antrenman tamam', 'Bugünlük bu kadar', 'Antrenman bitti']);
   return { baslik, iyi: iyi.slice(0, 3), eksik: eksik.slice(0, 3), sonraki: ileri.slice(0, 3) };
 }
 
 /* the coach's text from the server, or null (off, offline, the day's share used, an error) */
 export async function yzOzet(b) {
   try {
-    const r = await fetch('/yz/ozet', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ dil: DIL, bilgi: b }) });
+    const r = await fetch(adres('/yz/ozet'), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ dil: DIL, bilgi: b }) });
     if (!r.ok) return null;
     const v = await r.json();
     return v.ozet?.iyi ? v.ozet : null;
