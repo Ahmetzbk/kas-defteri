@@ -3,7 +3,7 @@
    When the server's AI is on (/yz/durum), the same facts go to /yz/ozet and a coach-like text comes back, kept in the log
    (o.yz) so it is asked for once. The facts hold no name and no email. */
 import { HAREKETLER as H, GRUP } from './veri.js';
-import { cizgi, sayi, sonraki, yapilan, GUN } from './gelisim.js';
+import { cizgi, sayi, sonraki, yapilan, GUN, progGecmis } from './gelisim.js';
 import { gunAd } from './program.js';
 import { nedenAd, bolgeAd } from './atla.js';
 import { t, DIL, sayi as sy } from './dil.js';
@@ -26,7 +26,7 @@ export function bilgi(o, gecmis, prog) {
   const once = gecmis.filter((x) => x !== o && x.t < o.t);
   const plan = prog?.gunler?.[o.gun];
   const hareketler = o.har.map((x) => {
-    const l = cizgi(once, x.h);
+    const l = cizgi(progGecmis(once, x.h, o.p), x.h);
     const son = l[l.length - 1];
     const [bu] = cizgi([o], x.h);
     const p = plan?.har.find((y) => y.h === x.h);
@@ -39,7 +39,7 @@ export function bilgi(o, gecmis, prog) {
     if (p) {
       r.plan = { set: p.set, tekrar: `${p.t[0]}-${p.t[1]}` };
       r.alti = x.set.filter((s) => sayi(s.t) < p.t[0]).length;
-      const n = sonraki([...once, o], p);
+      const n = sonraki([...once, o], p, undefined, o.p);
       if (n) r.sonraki_oneri = n.kg ? `${agYaz(n.kg)}: ${n.neden}` : n.neden;
     }
     return r;

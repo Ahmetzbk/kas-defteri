@@ -32,6 +32,7 @@ import { coz, ozetSatir } from "./yukle.js";
 import { oku } from "./dosya.js";
 import { ozelYukle, ozelTabaka } from "./ozel.js";
 import { bul } from "./isim.js";
+import { programSakla } from "./programlar.js";
 
 const sinir = (n, a, b) => Math.max(a, Math.min(b, n));
 const YAYILIM = {
@@ -114,30 +115,6 @@ function metindenTaslak(metin) {
   return "";
 }
 
-/* ---------------------------------------------------------------- the old programs */
-export function eskiler() {
-  return (D.eskiProg || []).map((p, i) => ({
-    i,
-    ad: p.ad || "Program",
-    gun: p.gunler.length,
-    har: p.gunler.reduce((s, g) => s + g.har.length, 0),
-    t: p.kaydedildi || 0,
-  }));
-}
-export function eskiAl(i) {
-  const p = (D.eskiProg || [])[i];
-  if (!p) return false;
-  const simdi = D.prog;
-  D.eskiProg.splice(i, 1);
-  if (simdi) D.eskiProg.unshift({ ...simdi, kaydedildi: Date.now() });
-  D.eskiProg = D.eskiProg.slice(0, 5);
-  const { kaydedildi, ...yeni } = p;
-  void kaydedildi;
-  Object.assign(D, { prog: yeni, sira: 0, oturum: null });
-  G.ornek = null;
-  sakla();
-  return true;
-}
 
 /* ---------------------------------------------------------------- screen 1: how to load */
 export function yukleEkran() {
@@ -689,7 +666,7 @@ function kaydet(onayli) {
   if (D.prog && !onayli) {
     return tabaka(
       T("Programın değişsin mi?"),
-      `<p>${T('Şimdiki programın "{ad}" yerine bu program gelir. Antrenman kayıtların silinmez. Eski program son 5 programın arasında kalır.', { ad: kac(gunAd(D.prog.ad || "Programım")) })}</p><div class="kumanda"><button class="dug" data-evet>${T("Değiştir")}</button><button class="dug ikn" data-vazgec>${T("Vazgeç")}</button></div>`,
+      `<p>${T('Şimdiki programın "{ad}" yerine bu program gelir. Antrenman kayıtların silinmez. Eski program Programlarım listesinde kalır; ona dönünce kiloların ve tekrarların oradan sürer.', { ad: kac(gunAd(D.prog.ad || "Programım")) })}</p><div class="kumanda"><button class="dug" data-evet>${T("Değiştir")}</button><button class="dug ikn" data-vazgec>${T("Vazgeç")}</button></div>`,
       (d, kapat) => {
         $("[data-vazgec]", d).onclick = kapat;
         $("[data-evet]", d).onclick = () => (kapat(), kaydet(true));
@@ -738,11 +715,7 @@ function kaydet(onayli) {
     agri: [],
     dur: [],
   };
-  if (D.prog)
-    D.eskiProg = [
-      { ...D.prog, kaydedildi: Date.now() },
-      ...(D.eskiProg || []),
-    ].slice(0, 5);
+  programSakla(D);
   D.ilkKg ||= {};
   for (const g of dolu)
     for (const h of g.har) if (h.kg > 0) D.ilkKg[h.id] = h.kg;

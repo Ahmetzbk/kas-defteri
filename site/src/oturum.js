@@ -1,8 +1,9 @@
 /* The session: one move at a time, one set at a time, the rest clock, and the summary. */
 import { HAREKETLER as H, KAS } from './veri.js';
 import { dil, secenekler, gunAd, doz, uygun } from './program.js';
-import { sonraki, birTM, cizgi, sayi, yapilan, setRekorMu } from './gelisim.js';
-import { $, $$, ek, kac, D, G, S, kapak, tkr, sakla, sv, git, sahneKur, sahneHtml, aciHtml, aciKur, tabaka, isik, yaz1, TIK } from './ortak.js';
+import { sonraki, birTM, cizgi, sayi, yapilan, setRekorMu, progGecmis } from './gelisim.js';
+import { kimlikVer } from './programlar.js';
+import { $, $$, ek, kac, D, G, S, kapak, tkr, sakla, sv, git, sahneKur, sahneHtml, aciHtml, aciKur, tabaka, isik, yaz1, TIK, tarih } from './ortak.js';
 import { anlatim, oranHtml, acKas } from './ogren.js';
 import { secTabaka } from './programim.js';
 import { afis } from './bugun.js';
@@ -27,15 +28,17 @@ const sn = (n) => `${Math.floor(n / 60)}:${String(Math.floor(n % 60)).padStart(2
 let ot = null;
 let sayac = 0;
 let giris = null; // what the steppers hold now
+const pid = () => ot?.p || D.prog?.id; // the program this workout belongs to
 
 export function oturumBasla() {
   if (!D.prog) return git('basla');
+  if (!D.prog.id) kimlikVer(D); // a program come from the server before its first save here
   const gun = siradaki(D.prog, D);
   const g = bugunku(gun);
   const dk = secilenDk(gun);
   const bos = !D.oturum?.har?.some((x) => x.set.length);
   if (!D.oturum?.har?.[0]?.x || D.oturum.gun !== gun || (bos && (D.oturum.dk || 0) !== dk)) {
-    D.oturum = { gun, dk, ad: g.ad, bas: Date.now(), i: 0, din: 0, sor: null, har: g.har.map((x) => ({ x: { ...x }, set: [] })) };
+    D.oturum = { gun, dk, ad: g.ad, p: D.prog.id, bas: Date.now(), i: 0, din: 0, sor: null, har: g.har.map((x) => ({ x: { ...x }, set: [] })) };
     G.ornek = null;
     sakla();
   }
@@ -238,7 +241,7 @@ function onerisi() {
   const { x, set } = su();
   const h = H[x.h];
   if (giris) return giris;
-  const o = sonraki(D.gecmis, x, ot.bas);
+  const o = sonraki(D.gecmis, x, ot.bas, pid());
   const once = set[set.length - 1];
   return (giris = { kg: kgGir(once ? once.kg : o ? o.kg : D.ilkKg?.[x.h] ?? ''), t: once ? once.t : String(x.t[1]), o, kgli: h.alet !== 'vucut' });
 }
@@ -247,9 +250,11 @@ function ciz() {
   const h = H[x.h];
   const s = sv();
   const g = onerisi();
-  const l = cizgi(D.gecmis, x.h);
+  const l = cizgi(progGecmis(D.gecmis, x.h, pid()), x.h); // this program's last session of the move, else any
   const son = l[l.length - 1];
-  const o = sonraki(D.gecmis, x, ot.bas);
+  const hep = cizgi(D.gecmis, x.h);
+  const baska = son && hep[hep.length - 1].t > son.t; // done since in another program
+  const o = sonraki(D.gecmis, x, ot.bas, pid());
   const atl = atlandi(su());
   $('#cubuk').innerHTML = ot.har.map((y, i) => `<button data-i="${i}" aria-label="${t('{n}. hareket, {ad}', { n: i + 1, ad: t(H[y.x.h].ad) })}${atlandi(y) ? ', ' + t('Atlandı') : ''}" ${i === ot.i ? 'aria-current="step"' : ''}${atlandi(y) ? ' class="atl"' : ''}><i style="--d:${Math.min(1, y.set.length / y.x.set)}"></i></button>`).join('');
   $$('#cubuk button').forEach((b) => (b.onclick = () => harekete(+b.dataset.i)));
@@ -266,6 +271,7 @@ function ciz() {
         ? `<button class="ost dolu" data-geri="${j}" aria-label="${t('{n}. seti düzelt', { n: j + 1 })}"><b class="say">${j + 1}</b><span class="say">${ge}</span><span class="ost-d say">${sayi(y.kg) ? agYaz(y.kg) + ' × ' : ''}${y.t}${y.kal != null ? ` <small>${s === 3 ? 'RIR ' + y.kal : t('{n} kaldı', { n: y.kal })}</small>` : ''}</span><i>${TIK}</i></button>`
         : `<div class="ost${j === set.length ? ' su' : ''}"><b class="say">${j + 1}</b><span class="say">${ge}</span><span class="say">${j === set.length ? t('sırada') : ''}</span><i></i></div>`;
     }).join('')}</div>
+    ${baska ? `<p class="kck sol">${t('Geçen: bu programdaki son antrenmanın, {g}.', { g: tarih(son.t, { day: 'numeric', month: 'short' }) })}</p>` : ''}
     ${o ? `<p class="onr${o.yon > 0 ? ' art' : ''}"><b>${o.kg ? agYaz(o.kg) : t('Bugün')}</b>${o.neden}</p>` : h.metin ? `<p class="onr"><b>${t('İlk deneme')}</b>${t(h.metin.ilk)}. ${t('Hafif başla.')}</p>` : ''}
     ${!set.length ? isinmaHtml(x.h, (o?.kg && kgGir(o.kg)) || g.kg) : ''}
     ${x.not ? `<p class="onr"><b>${t('Programdaki not')}</b>${kac(t(x.not))}</p>` : ''}
@@ -458,7 +464,7 @@ function bitir() {
     });
     return;
   }
-  const kayit = { t: ot.bas, sn: Math.min(4 * 3600, Math.round((Date.now() - ot.bas) / 1000)), ad: ot.ad, gun: ot.gun, not: '', har };
+  const kayit = { t: ot.bas, sn: Math.min(4 * 3600, Math.round((Date.now() - ot.bas) / 1000)), ad: ot.ad, gun: ot.gun, ...(pid() ? { p: pid() } : {}), not: '', har };
   if (ot.atla?.length) kayit.atla = ot.atla;
   kayit.rekor = har
     .map((x) => {

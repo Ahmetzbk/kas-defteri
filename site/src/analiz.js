@@ -2,7 +2,7 @@
    its last time, the week's sets per muscle group, the effort. analiz() is plain data, analizHtml() one block of HTML. */
 import { HAREKETLER as H, GRUP } from './veri.js';
 import { hacim } from './program.js';
-import { cizgi, yapilan, sayi, pzt, sonraki } from './gelisim.js';
+import { cizgi, yapilan, sayi, pzt, sonraki, progGecmis } from './gelisim.js';
 import { nedenAd, bolgeAd } from './atla.js';
 import { t, sayi as sayiYaz } from './dil.js';
 import { setYaz as setB, agYaz, kgMetin, kgdan } from './birim.js';
@@ -19,7 +19,7 @@ export function analiz(o, gecmis, prog) {
   gecmis = gecmis || [];
   const gunlu = !o.serbest && o.gun != null; // a free workout or an old record has no day of the plan
   const plan = gunlu ? prog?.gunler?.[o.gun] || null : null;
-  const onceki = gunlu ? gecmis.filter((x) => x !== o && !x.serbest && x.t < o.t && x.gun === o.gun).sort((a, b) => b.t - a.t)[0] || null : null;
+  const onceki = gunlu ? gecmis.filter((x) => x !== o && !x.serbest && x.t < o.t && x.gun === o.gun && (!o.p || !x.p || x.p === o.p)).sort((a, b) => b.t - a.t)[0] || null : null;
   const ton = toplam(o);
   const karsi = {
     onceki: onceki ? { t: onceki.t, set: setSay(onceki), ton: toplam(onceki), dk: dkOf(onceki) } : null,
@@ -36,7 +36,7 @@ export function analiz(o, gecmis, prog) {
     const x = o.har.find((y) => y.h === id);
     const sets = x ? x.set : [];
     const [bp] = sets.length ? cizgi([{ t: o.t, har: [{ h: id, set: sets }] }], id) : [];
-    const l = cizgi(once, id);
+    const l = cizgi(progGecmis(once, id, o.p), id);
     const gp = l[l.length - 1] || null;
     const a = atla.find((y) => y.h === id);
     let degisim = null;
@@ -48,7 +48,7 @@ export function analiz(o, gecmis, prog) {
     else if (degisim !== null) durum = degisim > 1 ? 'ileri' : degisim < -1 ? 'geri' : 'ayni';
     const kalli = sets.filter((s) => s.kal != null);
     const aralikta = p && !p.sure && !hr.sure ? sets.filter((s) => sayi(s.t) >= p.t[0]).length : null; // in the range or above it (above is ready for more weight)
-    const sn = p ? sonraki([...once, o], p) : null;
+    const sn = p ? sonraki([...once, o], p, undefined, o.p) : null;
     return {
       h: id,
       ad: t(hr.ad),

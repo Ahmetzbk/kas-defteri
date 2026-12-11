@@ -62,12 +62,12 @@ export function bugun() {
   const setler = g.har.reduce((a, x) => a + x.set, 0);
   /* the weight each move starts from today, worked out from the log (the same rule the workout screen uses) */
   const kgOn = (x) => {
-    const o = sonraki(l, x, simdi);
+    const o = sonraki(l, x, simdi, p.id);
     if (!o?.kg) return '';
     return ` · <b class="${o.yon > 0 ? 'yuk' : o.yon < 0 ? 'dus' : ''}">${agYaz(o.kg)}${o.yon > 0 ? ' ↑' : o.yon < 0 ? ' ↓' : ''}</b>`;
   };
   /* the last time this same day was trained */
-  const gecen = !acik && !off ? [...l].reverse().find((o) => o.gun === i && !o.serbest) : null;
+  const gecen = !acik && !off ? [...l].reverse().find((o) => o.gun === i && !o.serbest && (!o.p || o.p === p.id)) : null;
   const gecenMetin = (o) => {
     const v = { g: tarih(new Date(o.t), { day: 'numeric', month: 'short' }), s: o.har.reduce((a, x) => a + x.set.length, 0), k: sayiYaz(Math.round(kgdan(tonaj(o)))) };
     return Math.round(tonaj(o)) ? kgMetin(t('Geçen sefer ({g}): {s} set, {k} kg toplam yük.', v)) : t('Geçen sefer ({g}): {s} set.', v);
@@ -84,7 +84,7 @@ export function bugun() {
       ${!G.ornek && yedekGerek() ? `<div class="onr" id="yedek-hatir"><b>${t('Kayıtlarını yedekle')}</b>${t(yerli() ? '{n} antrenman yalnız bu telefonda duruyor. Bir dosyaya al, telefon değişse de kaybolmasın.' : '{n} antrenman yalnız bu tarayıcıda duruyor. Bir dosyaya al, telefon değişse de kaybolmasın.', { n: D.gecmis.length })} <button class="cip" data-yedek-al>${t('Yedeğini indir')}</button></div>` : ''}
       ${toparHtml(l, simdi)}
       ${on ? `<div class="blok"><div class="satir"><h2>${t('Öneri')}</h2><a href="#gelisim">${t('Hepsi')}</a></div>${onrHtml(on)}</div>` : ''}
-      <div class="blok"><h2>${t('Bugünün hareketleri')}</h2><div class="gun-sira">${g.har.map((x) => `<a href="#hareket-${x.h}">${kucuk(x.h)}<b>${t(H[x.h].ad)}</b><span class="sol kck say">${x.set} × ${tkr(x)}${x.sure ? ' ' + t('sn') : ''}${kgOn(x)}</span></a>`).join('')}</div>${g.har.some((x) => sonraki(l, x, simdi)?.kg) ? `<p class="kck sol">${t('Kilolar, bu hareketlerdeki son antrenmanlarına göre önerildi. Antrenmanda nedenini görürsün.')}</p>` : ''}</div>
+      <div class="blok"><h2>${t('Bugünün hareketleri')}</h2><div class="gun-sira">${g.har.map((x) => `<a href="#hareket-${x.h}">${kucuk(x.h)}<b>${t(H[x.h].ad)}</b><span class="sol kck say">${x.set} × ${tkr(x)}${x.sure ? ' ' + t('sn') : ''}${kgOn(x)}</span></a>`).join('')}</div>${g.har.some((x) => sonraki(l, x, simdi, p.id)?.kg) ? `<p class="kck sol">${t('Kilolar, bu hareketlerdeki son antrenmanlarına göre önerildi. Antrenmanda nedenini görürsün.')}</p>` : ''}</div>
       <p class="kaynak">${t(yerli() ? 'Kayıtların yalnız bu telefonda durur.' : 'Demo: kayıtların yalnız bu tarayıcıda durur.')}</p>
     </div></div></section>`;
   const sk = () => (off ? sahneKur($('#sahne'), null, {}) : sahneKur($('#sahne'), ilk ? ilk.h : null, ilk ? H[ilk.h].k : {}, 0, true));

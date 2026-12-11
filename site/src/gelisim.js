@@ -109,12 +109,20 @@ const asagi = (u, alet) => {
   const a = adimB(alet, u);
   return Math.max(alet === 'bar' ? barB() : a, Math.floor(u / a + 1e-9) * a);
 };
+/* the sessions a move's numbers come from in a program (pid): the ones done in that program when there are any, else all.
+   A program taken up again starts from its own last numbers, not from another program's rep range. */
+export function progGecmis(gecmis, id, pid) {
+  if (!pid) return gecmis;
+  const l = gecmis.filter((o) => o.p === pid && o.har.some((x) => x.h === id && x.set.length));
+  return l.length ? l : gecmis;
+}
+
 /* the weight for a move's next session, from its last one (double progression inside the rep range): the working sets'
    reps against the plan's range, the reps left (kal) against the plan's own, a stall, a long break, a skip for pain of
-   this move and pain in the same region on another move. simdi is given when the session is about to start (the break
+   this move and pain in the same region on another move. pid (the program in use) picks progGecmis's sessions. simdi is given when the session is about to start (the break
    counts then). A lighter weight is rounded down to what the equipment can load. */
-export function sonraki(gecmis, x, simdi) {
-  const l = cizgi(gecmis, x.h);
+export function sonraki(gecmis, x, simdi, pid) {
+  const l = cizgi(progGecmis(gecmis, x.h, pid), x.h);
   const agri = sonAgri(gecmis, x.h, simdi);
   const bolge = (b) => bolgeAd(b).toLocaleLowerCase(DIL);
   if (!l.length) return agri ? { kg: '', yon: -1, neden: t('Geçen sefer {b} ağrısı yüzünden atladın. Hafif başla; keskin ağrı, uyuşma ya da şişlik olursa dur.', { b: bolge(agri.b) }) } : null;
@@ -128,7 +136,8 @@ export function sonraki(gecmis, x, simdi) {
   const kal = s.map((y) => y.kal).filter((k) => k != null);
   const ortKal = kal.length ? kal.reduce((a, b) => a + b, 0) / kal.length : null;
   const kolay = s.length >= x.set && kal.length === s.length && Math.min(...kal) >= (x.kal ?? 2) + 2; // all planned sets done, all easy // easy against the plan's own reps left
-  const ara = simdi ? Math.floor((simdi - son.t) / GUN) : 0;
+  const hep = pid ? cizgi(gecmis, x.h) : l; // a break counts from the move's last session in any program
+  const ara = simdi ? Math.floor((simdi - hep[hep.length - 1].t) / GUN) : 0;
   const kes = ara >= 56 ? 0.7 : ara >= 28 ? 0.8 : 0.9;
   const bolgeAgri = agriBolgeleri(gecmis, simdi || son.t).find((b) => (h.uzak || []).includes(b));
   if (!kg) {

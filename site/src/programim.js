@@ -3,7 +3,8 @@ import { HAREKETLER as H, GRUP, ALET } from './veri.js';
 import { programKur, hacim, secenekler, HAZIR, dakika, doz, hedefSet, yeterli, SURELER, gunAd } from './program.js';
 import { t } from './dil.js';
 import { afis, yolHtml } from './bugun.js';
-import { eskiler, eskiAl } from './programyukle.js';
+import { kimlikVer, programSakla, programaGec, programSil, programAdi, programOzet, programSonlari, sakliProgramlar } from './programlar.js';
+import { setYaz } from './birim.js';
 import { donguMu, donguMetin, siradaki, dizi as donguDizi } from './takvim.js';
 /* the program's sets per week: a cycle of n days is scaled to seven */
 const olc = (o, f) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, v * f]));
@@ -13,7 +14,7 @@ const haftaHacim = (p) => {
   return { k: olc(p.hacim.k, f), grup: olc(p.hacim.grup, f) };
 };
 import { davetHtml } from './hesap.js';
-import { $, $$, ek, kac, D, G, S, sakla, sv, git, kapak, kucuk, dizi, bolumHtml, bolumKur, tkr, sahneKur, sahneHtml, aciHtml, aciKur, tabaka, hacimHtml, isik, GUNK, anaKas, TIK, OK } from './ortak.js';
+import { $, $$, ek, kac, D, G, S, sakla, sv, git, kapak, kucuk, dizi, bolumHtml, bolumKur, tkr, sahneKur, sahneHtml, aciHtml, aciKur, tabaka, hacimHtml, isik, GUNK, anaKas, TIK, OK, tarih, saklaSar } from './ortak.js';
 
 /* ---------------------------------------------------------------- first open */
 export function tanis() {
@@ -123,7 +124,9 @@ function ileri() {
     return;
   }
   if (hazir) Object.assign(c, { oncelik: [] }, hazir.a, { hafta: undefined });
+  programSakla(D); // the program in use is kept, with its numbers
   Object.assign(D, { prog: { ...p, ad: hazir?.ad || 'Sana kurulan program', yeni: true }, sira: 0, oturum: null });
+  delete D.dongu;
   hazir = null;
   G.ornek = null;
   sakla();
@@ -195,6 +198,71 @@ function takvimCiz() {
   });
 }
 
+/* programs and workouts get their ids now, and at every save (a program or workout from another device too) */
+kimlikVer(D);
+saklaSar((f0) => () => (kimlikVer(D), f0()));
+/* ---------------------------------------------------------------- my programs: the one in use and the saved ones */
+const ne = (o) => (o.n ? t('{n} antrenman', { n: o.n }) + (o.son ? ' · ' + t('son: {g}', { g: tarih(o.son, { day: 'numeric', month: 'short' }) }) : '') : t('henüz antrenman yok'));
+function programlarHtml(p) {
+  const l = sakliProgramlar(D);
+  const satir = (id, ad, gun, alt, su) =>
+    `<button class="sec" data-prg="${id}"><span class="sec-say say">${gun}</span><span><b>${kac(gunAd(ad || 'Programım'))}${su ? ` <span class="yz-rozet">${t('Şu an')}</span>` : ''}</b><small>${alt}</small></span></button>`;
+  return `<div class="blok genis" id="programlar"><h2>${t('Programlarım')}</h2><p class="kck sol">${t('Programını dönem dönem değiştirebilirsin. Eski programa dönünce kiloların ve tekrarların o programda kaldığı yerden sürer.')}</p><div class="secler">${satir(p.id, p.ad, p.gunler.length, ne(programOzet(p, D.gecmis)), true)}${l.map((x) => satir(x.p.id, x.p.ad, x.gun, t('{gun} gün, {har} hareket', { gun: x.gun, har: x.har }) + ' · ' + ne(x), false)).join('')}</div></div>`;
+}
+/* a session's sets short: one weight for all of them is written once (80 kg × 8, 8, 7) */
+const setlerYaz = (l) => (l.length > 1 && l.every((s) => s.kg === l[0].kg) && setYaz(l[0]) !== String(l[0].t) ? `${setYaz(l[0])}, ${l.slice(1).map((s) => s.t).join(', ')}` : l.map(setYaz).join(' · '));
+/* one program: its moves with the last numbers done in it; take it up, rename it, delete it */
+function programTabaka(id) {
+  const su = D.prog?.id === id;
+  const p = su ? D.prog : (D.eskiProg || []).find((x) => x.id === id);
+  if (!p) return;
+  const o = programOzet(p, D.gecmis);
+  const yarim = D.oturum?.har?.some((x) => x.set.length);
+  const gunler = programSonlari(p, D.gecmis)
+    .map((g) => `<div class="prg-son"><h3>${kac(gunAd(g.ad))}</h3><ul>${g.har.map(({ x, son }) => `<li><span>${t(H[x.h]?.ad || x.h)}</span><b class="say">${son ? setlerYaz(son.set) : '-'}</b></li>`).join('')}</ul></div>`)
+    .join('');
+  const ic = `<p class="sol">${su ? t('Şu an bu programdasın.') + ' ' : ''}${ne(o)}.</p>${o.n ? `<p class="kck sol">${t('Her hareketin bu programdaki son setleri:')}</p>` : ''}${gunler}
+    <div class="kumanda">${su ? '' : `<button class="dug" data-gec>${t('Bu programa geç')}</button>`}<button class="cip" data-ad>${t('Adını değiştir')}</button>${su ? '' : `<button class="cip" data-sil>${t('Sil')}</button>`}</div>`;
+  tabaka(kac(gunAd(p.ad || 'Programım')), ic, (d, kapat) => {
+    const govde = $('.tbk-ic', d);
+    const sonra = () => {
+      kapat();
+      acikGun.clear();
+      duzen = -1;
+      G.ornek = null;
+      sakla();
+      programim();
+    };
+    const gec = () => {
+      if (!programaGec(D, id)) return;
+      sonra();
+      scrollTo(0, 0);
+    };
+    const gecB = $('[data-gec]', d);
+    if (gecB)
+      gecB.onclick = () => {
+        if (!yarim) return gec();
+        govde.innerHTML = `<p>${t('Yarım kalan antrenmanın silinir. Kayıtlı antrenmanların ve bu programdaki sayıların kalır.')}</p><div class="kumanda"><button class="dug" data-evet>${t('Geç')}</button><button class="dug ikn" data-vazgec>${t('Vazgeç')}</button></div>`;
+        $('[data-evet]', d).onclick = gec;
+        $('[data-vazgec]', d).onclick = kapat;
+      };
+    $('[data-ad]', d).onclick = () => {
+      govde.innerHTML = `<input id="prg-ad" type="text" maxlength="60" value="${kac(gunAd(p.ad || 'Programım'))}" aria-label="${t('Programın adı')}"><button class="dug tam" data-k>${t('Kaydet')}</button>`;
+      const g = $('#prg-ad', d);
+      g.focus();
+      g.select();
+      $('[data-k]', d).onclick = () => programAdi(D, id, g.value) && sonra();
+    };
+    const silB = $('[data-sil]', d);
+    if (silB)
+      silB.onclick = () => {
+        govde.innerHTML = `<p>${t("Program listeden silinir. Antrenman kayıtların ve Gelişim'deki sayıların kalır.")}</p><div class="kumanda"><button class="dug" data-evet>${t('Sil')}</button><button class="dug ikn" data-vazgec>${t('Vazgeç')}</button></div>`;
+        $('[data-evet]', d).onclick = () => programSil(D, id) && sonra();
+        $('[data-vazgec]', d).onclick = kapat;
+      };
+  });
+}
+
 /* ---------------------------------------------------------------- the week */
 const acikGun = new Set();
 let duzen = -1;
@@ -225,22 +293,15 @@ export function programim() {
         <div class="kutu" id="hcm"></div>
       </div>
     </div>
-    <div class="blok genis"><h2>${t('Başka bir program')}</h2>${yolHtml('')}${eskiler().length ? `<details class="aciklir"><summary>${t('Eski programların')}</summary><div class="secler">${eskiler().map((x) => `<button class="sec" data-eski="${x.i}"><span class="sec-say say">${x.gun}</span><span><b>${kac(gunAd(x.ad))}</b><small>${t('{gun} gün, {har} hareket', { gun: x.gun, har: x.har })}</small></span></button>`).join('')}</div></details>` : ''}</div>
+    ${programlarHtml(p)}
+    <div class="blok genis"><h2>${t('Başka bir program')}</h2>${yolHtml('')}</div>
     <p class="kaynak">${p.kendi ? t('Kas yükü kurallarla hesaplanır, yapay zeka kullanılmaz.') : t('Program kurallarla kurulur, yapay zeka kullanılmaz. Antrenör denetimi bekliyor.')}</p>
   </section>`;
   sahneKur($('#sahne'), null, isik(haftaHacim(p).k, 12), 1);
   aciKur();
   bolumKur((b) => ($('.prg').dataset.b = b));
   if (!acikGun.size && yaz) acikGun.add(0);
-  $$('[data-eski]').forEach((b) => {
-    b.onclick = () => {
-      if (!eskiAl(+b.dataset.eski)) return;
-      acikGun.clear();
-      duzen = -1;
-      programim();
-      scrollTo(0, 0);
-    };
-  });
+  $$('[data-prg]').forEach((b) => (b.onclick = () => programTabaka(b.dataset.prg)));
   gunlerCiz();
 }
 function gunlerCiz() {
@@ -359,7 +420,7 @@ function yeterCiz() {
           const q = programKur(c);
           if (q.dur) return;
           Object.assign(D.cevap, c, { hafta: undefined });
-          Object.assign(D, { prog: { ...q, ad: p.ad }, sira: 0, oturum: null });
+          Object.assign(D, { prog: { ...q, ad: p.ad, id: p.id }, sira: 0, oturum: null }); // the same program, rebuilt: its log stays its own
           G.ornek = null;
           acikGun.clear();
           duzen = -1;
